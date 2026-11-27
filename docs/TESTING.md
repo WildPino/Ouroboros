@@ -228,3 +228,41 @@ Administrator PowerShell unless they say otherwise.
    scheduled task now runs the installed command line, and the task XML
    names `bin\ouroboros.exe`. The next scheduled run succeeds
    (`ouroboros status`).
+
+## First setup from the window by hand
+
+The tests of `internal/gui` and `internal/setup` cover `setup.run` with a
+fake command line and the configuration it writes. The whole first setup is
+checked by hand, on a machine as above, with a release build
+(`.\build.ps1 release-snapshot`, which embeds restic) and a spare drive or
+partition for the backups.
+
+1. **Clean machine, one account.** Download or copy `dist\Ouroboros.exe`,
+   double-click it and approve the prompt. Step 1 lists the drives with
+   their free space, the Windows drive with its warning and removable
+   drives with theirs; the folder is `<drive>:\Ouroboros`. "Change..." on a
+   folder that is not empty is refused at the end of step 3 and the window
+   returns to step 1 with the reason. Step 2 suggests Documents, Desktop
+   and Pictures of this account; "Add a folder..." refuses the backup
+   folder and folders inside it. Step 3 refuses short or different
+   passwords and an unticked box. "Start backing up" shows the four steps;
+   the first backup shows its progress, and the main view appears when it
+   ends. Then `ouroboros status` shows the job "Documents", the task and
+   one snapshot, and `C:\ProgramData\Ouroboros\ouroboros.toml` has
+   `restic_path` set to the installed restic.
+2. **Close during the first backup.** Repeat on a clean machine and close
+   the window while the first backup runs: `ouroboros status` shows the
+   backup running and then finished.
+3. **Standard user, administrator's password.** Sign in as a standard user
+   and double-click `Ouroboros.exe`; approve the prompt with an
+   administrator's name and password. Step 2 suggests the standard user's
+   folders (`C:\Users\<standard user>\...`), not the administrator's, and
+   "Add a folder..." starts in the standard user's profile. The window
+   opens normally, which shows that the browser data folder is the standard
+   user's.
+4. **A second download.** With the window open after setup, double-click
+   another copy of `Ouroboros.exe` from another folder: the open window
+   closes and the new one opens. Double-clicking the installed program from
+   the Start menu while it is open only brings it to the front.
+5. **Set up already.** Double-click `Ouroboros.exe` again: the main view
+   opens, not the setup.

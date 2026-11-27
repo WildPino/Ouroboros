@@ -3,6 +3,12 @@
   --fg: #1b1b1b;
   --bg: #fafafa;
   --muted: #5c5c5c;
+  --line: #d4d4d4;
+  --accent: #0a5fb4;
+  --accent-fg: #ffffff;
+  --warn: #8a5a00;
+  --error: #b3261e;
+  --ok: #1e7b34;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -10,6 +16,12 @@
     --fg: #ececec;
     --bg: #1e1e1e;
     --muted: #a8a8a8;
+    --line: #444444;
+    --accent: #4c9be8;
+    --accent-fg: #0b1a2a;
+    --warn: #e0b050;
+    --error: #f28b82;
+    --ok: #81c995;
   }
 }
 
@@ -24,6 +36,12 @@ main {
   max-width: 720px;
   margin: 0 auto;
   padding: 24px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
 }
 
 h1 {
@@ -45,7 +63,8 @@ dl {
   margin: 0;
 }
 
-dt {
+dt,
+.muted {
   color: var(--muted);
 }
 
@@ -56,4 +75,131 @@ dd {
 button {
   font: inherit;
   padding: 4px 14px;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+}
+
+button.small {
+  padding: 0 8px;
+  margin-left: auto;
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 12px 0;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.choice .letter {
+  width: 2.5em;
+  font-weight: 600;
+}
+
+.choice .label {
+  min-width: 8em;
+}
+
+.choice .path {
+  overflow-wrap: anywhere;
+}
+
+.indent,
+.warning {
+  margin: 0 0 4px 3.6em;
+}
+
+.warning {
+  color: var(--warn);
+}
+
+.error {
+  color: var(--error);
+}
+
+.folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 4px;
+}
+
+.folder input {
+  flex: 1;
+  font: inherit;
+  padding: 3px 6px;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: max-content minmax(12em, 22em);
+  gap: 8px 16px;
+  align-items: center;
+  margin: 16px 0;
+}
+
+.form input {
+  font: inherit;
+  padding: 3px 6px;
+}
+
+.steps {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+
+.steps li {
+  padding: 4px 0;
+}
+
+.steps .mark {
+  display: inline-block;
+  width: 5em;
+  font-family: Consolas, monospace;
+}
+
+.steps li.done .mark {
+  color: var(--ok);
+}
+
+.steps li.failed .mark {
+  color: var(--error);
+}
+
+.steps li p,
+.steps li .bar {
+  margin: 4px 0 0 5.3em;
+}
+
+.bar {
+  height: 10px;
+  max-width: 420px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bar > div {
+  height: 100%;
+  background: var(--accent);
 }

@@ -197,12 +197,12 @@ contract.
 
 ### M8.5 — First setup
 
-- [ ] Three steps: backup drive and folder, folders to back up, password
+- [x] Three steps: backup drive and folder, folders to back up, password
 - [ ] Owner's manual test includes a standard user approving the prompt
       with an administrator account: suggested folders are the user's
-- [ ] Runs install (M8.3), writes the configuration, `init`, task, first
+- [x] Runs install (M8.3), writes the configuration, `init`, task, first
       backup with progress
-- [ ] Bridge calls `setup.drives`, `setup.suggestedFolders`, `setup.run`;
+- [x] Bridge calls `setup.drives`, `setup.suggestedFolders`, `setup.run`;
       setup asks an open window to close
 
 Done when: on a clean machine, download → double-click → three answers →
@@ -214,6 +214,10 @@ first backup finished, without a terminal (owner's manual run).
       recent warnings and errors
 - [ ] Back up now with progress; pause and resume; refresh while open
 - [ ] Uninstall from the window (`app.uninstall`)
+- [ ] Update screen when a newer `Ouroboros.exe` opens on a set-up machine
+      (wireframe to add first)
+- [ ] "Cancel" and "Close" buttons that close the window, which needs the
+      WebView2 window-close request handled
 
 Done when: the window shows the same facts as `status`, and the actions work
 while the scheduled task is also running.

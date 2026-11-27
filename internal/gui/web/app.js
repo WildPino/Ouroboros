@@ -1,56 +1,63 @@
 import { api } from "./bridge.js";
 import { text } from "./strings.js";
+import { startSetup } from "./setup.js";
+import { el } from "./ui.js";
 
-const $ = (id) => document.getElementById(id);
+const root = document.getElementById("app");
 
 function row(list, term, value) {
-  const dt = document.createElement("dt");
-  dt.textContent = term;
-  const dd = document.createElement("dd");
-  dd.textContent = value;
-  list.append(dt, dd);
+  list.append(el("dt", {}, term), el("dd", {}, value));
 }
 
-async function showInfo() {
-  const info = await api.appInfo();
-  const list = $("info");
-  list.replaceChildren();
-  row(list, text.version, info.version);
-  row(list, text.installedVersion, info.installedVersion || text.notInstalled);
-  if (info.setupNeeded) {
-    row(list, text.status, text.setupNeeded);
-  }
-  return info;
-}
-
-async function showStatus() {
-  const out = $("status");
-  out.textContent = text.loading;
+// showMain is the main window until its screens arrive (M8.6): the
+// versions and a summary of the status.
+async function showMain() {
+  const info = el("dl");
+  const status = el("p", {}, text.loading);
+  const refresh = el("button", { type: "button" }, text.refresh);
+  root.replaceChildren(
+    el("div", { class: "header" }, el("h1", {}, text.title)),
+    info,
+    el("section", {}, el("h2", {}, text.status), status, refresh),
+  );
+  const load = async () => {
+    status.textContent = text.loading;
+    try {
+      const s = await api.status(false);
+      status.textContent = [
+        s.running ? text.running : text.idle,
+        !s.task || !s.task.installed ? text.noTask : s.task.paused ? text.paused : text.scheduled,
+        `${text.jobs}: ${(s.jobs || []).map((j) => j.name).join(", ")}`,
+      ].join(" ");
+    } catch (e) {
+      status.textContent = `${text.error}: ${e.message}`;
+    }
+  };
+  refresh.addEventListener("click", load);
   try {
-    const s = await api.status(false);
-    const lines = [
-      s.running ? text.running : text.idle,
-      !s.task || !s.task.installed ? text.noTask : s.task.paused ? text.paused : text.scheduled,
-      `${text.jobs}: ${(s.jobs || []).map((j) => j.name).join(", ")}`,
-    ];
-    out.textContent = lines.join(" ");
+    const i = await api.appInfo();
+    row(info, text.version, i.version);
+    row(info, text.installedVersion, i.installedVersion || text.notInstalled);
   } catch (e) {
-    out.textContent = `${text.error}: ${e.message}`;
+    info.append(el("p", { class: "error" }, `${text.error}: ${e.message}`));
   }
+  await load();
 }
 
 async function start() {
   document.title = text.title;
-  $("title").textContent = text.title;
-  $("status-title").textContent = text.status;
-  $("refresh").textContent = text.refresh;
-  $("refresh").addEventListener("click", showStatus);
+  let info;
   try {
-    await showInfo();
+    info = await api.appInfo();
   } catch (e) {
-    $("info").textContent = `${text.error}: ${e.message}`;
+    root.replaceChildren(el("p", { class: "error" }, `${text.error}: ${e.message}`));
+    return;
   }
-  await showStatus();
+  if (info.setupNeeded) {
+    startSetup(root, showMain);
+  } else {
+    showMain();
+  }
 }
 
 start();

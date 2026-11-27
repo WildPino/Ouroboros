@@ -727,7 +727,11 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
    - Setup and uninstall first take the same named lock as `run` (§4), so a
      scheduled run never starts while files change; if a run is in progress
      they wait for it, showing that a backup is finishing. A second window of
-     `Ouroboros.exe` is asked to close.
+     `Ouroboros.exe` is asked to close: `Ouroboros.exe install` and
+     `uninstall` close an open window first, and an `Ouroboros.exe` started
+     from another file than the open window's, such as a newer download,
+     closes it and opens its own instead of bringing it to the front. The
+     screen that offers the update in the window is part of M8.6.
    - Each file is replaced in four steps: write `NAME.new` and check its
      SHA-256; rename the current file to `NAME.old` (allowed even while it
      runs); rename `NAME.new` to `NAME`; delete `NAME.old`, or, if it is
@@ -772,6 +776,22 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
    - The password crosses the bridge only in `setup.run`; Go passes it to
      `ouroboros init --password-stdin` on standard input and keeps no copy.
      It never appears in arguments, environment, logs or events.
+   - Folders: following §12.3, a call that takes a folder to back up or to
+     write to accepts only folders the window itself offered (the suggested
+     folders, `<drive>:\Ouroboros` of a listed drive) or that the user chose
+     in this window's folder picker. The picker belongs to the elevated
+     process, which programs without elevation cannot drive, so a folder it
+     returned was chosen by the user.
+   - `setup.run` runs only while the first setup is needed: no
+     configuration, or one that Ouroboros wrote, with no stored password,
+     as a setup that stopped before creating the repository leaves it. Once
+     the machine is set up, changes go through the configuration screens.
+     Within one window, a failed `setup.run` can be called again: the steps
+     already done are skipped, the answers cannot change once the
+     configuration is written, and the password is left out once the
+     repository exists. Invalid answers are rejected with `validation` and
+     field errors named `repository`, `sources` and `password`, before
+     anything runs.
 
    | Call | Arguments | Result | Runs |
    |---|---|---|---|
@@ -779,7 +799,7 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
    | `setup.drives` | none | letter, label, size, free, system, removable | in process |
    | `setup.suggestedFolders` | none | name and path of profile folders (question 5) | in process |
    | `dialog.pickFolder` | start folder or none | path, or empty if cancelled | native dialog |
-   | `setup.run` | repository folder, sources, password | done or error; events `setup` | install (§12.4), `config` package, `init`, `install` task, first `run` |
+   | `setup.run` | repository folder, sources, password (left out on a retry once the repository exists) | started, or error; events `setup` per step, `backup` when the first backup ends | install (§12.4), `config` package, `init`, `install` task, first `run` |
    | `status.get` | `withSnapshots` | as `status --json` | `status --json` |
    | `job.backupNow` | job name | started, or `locked` | `run --job NAME --force`, detached |
    | `task.pause`, `task.resume` | none | done | `pause`, `resume` |

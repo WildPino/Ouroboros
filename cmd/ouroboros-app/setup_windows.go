@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/WildPino/ouroboros/internal/gui"
 	"github.com/WildPino/ouroboros/internal/lock"
 	"github.com/WildPino/ouroboros/internal/payload"
 	platform "github.com/WildPino/ouroboros/internal/platform/windows"
@@ -87,6 +88,8 @@ func runInstall(self string, selfErr error) int {
 		return exitCancelled
 	}
 
+	// A window left open would keep its program file in use.
+	gui.CloseOpenWindow()
 	res, err := in.Install(context.Background())
 	if errors.Is(err, errCancelled) {
 		return exitCancelled
@@ -132,6 +135,7 @@ func runUninstall(self string, selfErr error) int {
 		return exitCancelled
 	}
 
+	gui.CloseOpenWindow()
 	res, err := in.Uninstall(context.Background(), removeData)
 	if errors.Is(err, errCancelled) {
 		return exitCancelled
