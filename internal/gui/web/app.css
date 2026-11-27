@@ -203,3 +203,138 @@ button.small {
   height: 100%;
   background: var(--accent);
 }
+
+nav.header {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+
+nav.header h1 {
+  margin-bottom: 8px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.tab {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--fg);
+}
+
+.tab[aria-current="page"] {
+  border-color: var(--line);
+  font-weight: 600;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0;
+}
+
+.line h2 {
+  margin: 0;
+}
+
+.section-head {
+  margin-top: 24px;
+}
+
+.line .bar {
+  flex: 1;
+}
+
+.warning-text {
+  color: var(--warn);
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 12px;
+}
+
+.card-actions {
+  display: flex;
+  align-items: flex-end;
+}
+
+.card p {
+  margin: 4px 0 0;
+}
+
+.card-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.card-line .name {
+  min-width: 10em;
+  max-width: 18em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-line .bar {
+  flex: 1;
+}
+
+.card-line .next {
+  margin-left: auto;
+}
+
+.result.ok {
+  color: var(--ok);
+}
+
+.result.warn {
+  color: var(--warn);
+}
+
+.result.failed {
+  color: var(--error);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 4px 0;
+}
+
+.problems {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0;
+}
+
+.problems li {
+  display: flex;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.problems .mark {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.problems .when {
+  min-width: 8.5em;
+}

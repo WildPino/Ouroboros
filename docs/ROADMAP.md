@@ -210,13 +210,13 @@ first backup finished, without a terminal (owner's manual run).
 
 ### M8.6 — Main window
 
-- [ ] Jobs with last result, next run, snapshots; partition usage and margin;
+- [x] Jobs with last result, next run, snapshots; partition usage and margin;
       recent warnings and errors
-- [ ] Back up now with progress; pause and resume; refresh while open
-- [ ] Uninstall from the window (`app.uninstall`)
-- [ ] Update screen when a newer `Ouroboros.exe` opens on a set-up machine
-      (wireframe to add first)
-- [ ] "Cancel" and "Close" buttons that close the window, which needs the
+- [x] Back up now with progress; pause and resume; refresh while open
+- [x] Uninstall from the window (`app.uninstall`)
+- [x] Update screen when a newer `Ouroboros.exe` opens on a set-up machine
+      (`app.update`, WIREFRAMES §7.1); an older one is refused
+- [x] "Cancel" and "Close" buttons that close the window, which needs the
       WebView2 window-close request handled
 
 Done when: the window shows the same facts as `status`, and the actions work

@@ -109,3 +109,24 @@ func TestCleanLeftovers(t *testing.T) {
 		t.Errorf("missing folder: stuck = %v", stuck)
 	}
 }
+
+func TestRelate(t *testing.T) {
+	tests := []struct {
+		ours, installed string
+		newer, older    bool
+	}{
+		{"v0.2.1", "0.2.0", true, false},
+		{"v0.2.0", "0.2.1", false, true},
+		{"v0.2.0", "0.2.0", false, false},
+		{"v0.2.0-3-gabc1234", "0.2.0", true, false},
+		{"v0.2.0", "", false, false},
+		{"dev", "0.2.0", true, false},
+		{"dev", "dev", false, false},
+	}
+	for _, tt := range tests {
+		newer, older := Relate(tt.ours, tt.installed)
+		if newer != tt.newer || older != tt.older {
+			t.Errorf("Relate(%q, %q) = %v, %v", tt.ours, tt.installed, newer, older)
+		}
+	}
+}

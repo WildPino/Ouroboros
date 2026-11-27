@@ -31,7 +31,8 @@ func main() {
 	}
 	switch {
 	case len(os.Args) == 1:
-		os.Exit(runWindow(self, err))
+		code, _ := runWindow(self, err, false)
+		os.Exit(code)
 	case len(os.Args) == 2 && os.Args[1] == embeddedFlag:
 		os.Exit(embeddedVersions())
 	case len(os.Args) == 2 && os.Args[1] == "install":

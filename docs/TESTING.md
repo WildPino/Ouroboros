@@ -199,8 +199,11 @@ Administrator PowerShell unless they say otherwise.
    `.\Ouroboros-new.exe install`: `ouroboros status` still says paused. Run
    `ouroboros resume`.
 7. **Uninstall, keeping the data.** From Settings, Apps, "Installed apps",
-   uninstall Ouroboros: Windows asks for administrator rights; answer Yes to
-   removing Ouroboros and No to removing the configuration. Check that the
+   uninstall Ouroboros: Windows asks for administrator rights, and the window
+   opens on "Uninstall Ouroboros" with the backup folder named. Leave the
+   box unticked, click "Uninstall" and "OK" in the message that follows.
+   Without the WebView2 Runtime the same questions come as message boxes:
+   Yes to removing Ouroboros, No to removing the configuration. Check that the
    task is gone (`schtasks /Query /TN \Ouroboros\Tick` fails), the Start menu
    entry is gone, a new terminal no longer finds `ouroboros`, and
    `C:\ProgramData\Ouroboros` and the test repository are still there. The
@@ -208,8 +211,9 @@ Administrator PowerShell unless they say otherwise.
    `C:\Program Files\Ouroboros` is gone.
 8. **Reinstall, then uninstall everything.** `.\Ouroboros-new.exe install`;
    the configuration is used again (`ouroboros status`). Uninstall with
-   `& 'C:\Program Files\Ouroboros\Ouroboros.exe' uninstall`, answering Yes
-   twice, and restart. Nothing may be left:
+   `& 'C:\Program Files\Ouroboros\Ouroboros.exe' uninstall`, ticking "Also
+   remove the settings and the saved password" (or answering Yes twice in
+   the message boxes), and restart. Nothing may be left:
    - `C:\Program Files\Ouroboros` and `C:\ProgramData\Ouroboros`;
    - the key
      `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Ouroboros`;
@@ -266,3 +270,36 @@ partition for the backups.
    the Start menu while it is open only brings it to the front.
 5. **Set up already.** Double-click `Ouroboros.exe` again: the main view
    opens, not the setup.
+
+## The main window by hand
+
+The tests of `internal/gui` cover `app.update` and `app.uninstall`, with
+their native confirmation, through a fake installer, and
+`TestWindowCloseFromPage` checks that the page's "Close" and "Cancel" close
+the window. The screens are checked by hand on a machine set up as in the
+previous section, with two release builds where the second is newer.
+
+1. **Backups.** Open Ouroboros from the Start menu. Each backup shows its
+   result, the next run, its folders and its number of versions, as
+   `ouroboros status` does; the backup drive shows used, free and the space
+   kept free, and the oldest version. "Back up now" starts a backup: the
+   bar fills, every "Back up now" is disabled with "A backup is running.",
+   and the versions grow by one when it ends.
+2. **While the task runs.** Start `ouroboros run --force` in an elevated
+   terminal with the window open: the window shows the same progress within
+   5 seconds, and "Back up now" is disabled until it ends.
+3. **Pause and resume.** "Pause" turns the line to "Automatic backups:
+   Paused", and `ouroboros status` agrees; "Resume" turns it back.
+4. **Problems.** Add to a backup a folder with a file locked by another
+   program, run it: the card says "OK with warnings" and the problem is
+   listed under "Recent problems".
+5. **Update.** Double-click the newer `Ouroboros.exe` from another folder:
+   the window shows "Update Ouroboros" with both versions. "Update" installs
+   it and "Open Ouroboros" shows the backups; "Installed apps" shows the new
+   version. Double-click the older file afterwards: a message says a newer
+   version is installed, and "Yes" opens the installed one.
+6. **Uninstall from Settings.** Settings, "Uninstall Ouroboros...", then
+   "Cancel" returns to Settings. "Uninstall", then "Cancel" in the message
+   that follows, changes nothing. "Uninstall" and "OK" remove Ouroboros;
+   "Close" closes the window, and `%LOCALAPPDATA%\Ouroboros` of the signed-in
+   user is gone, or holds only files that a restart frees.

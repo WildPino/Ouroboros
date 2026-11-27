@@ -67,3 +67,42 @@ export function isWithin(inner, outer) {
   }
   return i === o || i.startsWith(o.endsWith("\\") ? o : `${o}\\`);
 }
+
+const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const longDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+
+function startOfDay(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+// formatWhen writes a time near now as "today 14:02", "yesterday 14:02",
+// "tomorrow 14:02" or "23 Nov 14:02", in local time.
+export function formatWhen(iso, now = new Date()) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) {
+    return "";
+  }
+  const days = Math.round((startOfDay(d) - startOfDay(now)) / 86400000);
+  const day = days === 0 ? "today" : days === -1 ? "yesterday" : days === 1 ? "tomorrow" : dayMonth.format(d);
+  return `${day} ${clock.format(d)}`;
+}
+
+// formatDate writes a date as "14 March 2025".
+export function formatDate(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : longDate.format(d);
+}
+
+// bar draws a progress bar filled to fraction; the page's security
+// policy refuses style attributes written in the markup.
+export function bar(fraction) {
+  const fill = el("div");
+  fill.style.width = `${Math.max(0, Math.min(1, Number(fraction) || 0)) * 100}%`;
+  return el("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round((Number(fraction) || 0) * 100) }, fill);
+}
+
+// show replaces the content of root, skipping null parts.
+export function show(root, ...parts) {
+  root.replaceChildren(...parts.filter((p) => p !== null && p !== undefined));
+}

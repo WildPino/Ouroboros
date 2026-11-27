@@ -3,6 +3,7 @@ package setup
 import (
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 // versionRE matches release tags and the "git describe" form of builds
@@ -78,4 +79,19 @@ func compareInt(a, b int) int {
 		return 1
 	}
 	return 0
+}
+
+// Relate tells how a program of version ours stands against the installed
+// version installed, for the window: newer offers an update, older is not
+// used. Versions without a known order, as in some development builds,
+// count as newer when they differ, since a development build may replace
+// any version.
+func Relate(ours, installed string) (newer, older bool) {
+	if installed == "" {
+		return false, false
+	}
+	if c, ok := CompareVersions(ours, installed); ok {
+		return c > 0, c < 0
+	}
+	return strings.TrimPrefix(ours, "v") != strings.TrimPrefix(installed, "v"), false
 }

@@ -41,9 +41,14 @@ export function startSetup(root, finished) {
       showProgress();
     }
   });
+  // Later backups, started from the main window, are not the setup's.
   onEvent("backup", () => {
+    if (s.over) {
+      return;
+    }
     clearInterval(s.poll);
     if (!s.stepErrors.backup) {
+      s.over = true;
       finished();
     }
   });

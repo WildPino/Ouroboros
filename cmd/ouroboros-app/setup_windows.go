@@ -110,7 +110,20 @@ func runInstall(self string, selfErr error) int {
 	return exitOK
 }
 
+// runUninstall removes Ouroboros, as "Installed apps" asks. The window's
+// uninstall screen does it; message boxes ask instead when the window
+// cannot open.
 func runUninstall(self string, selfErr error) int {
+	// An open window would show its own screen instead of this one.
+	gui.CloseOpenWindow()
+	code, err := runWindow(self, selfErr, true)
+	if !errors.Is(err, errNoWindow) {
+		return code
+	}
+	return uninstallWithMessages(self, selfErr)
+}
+
+func uninstallWithMessages(self string, selfErr error) int {
 	in, err := newInstaller(self, false)
 	if err == nil {
 		err = selfErr

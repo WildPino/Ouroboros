@@ -219,7 +219,8 @@ func TestWindowPage(t *testing.T) {
 	}
 	cli.mu.Lock()
 	defer cli.mu.Unlock()
-	if want := [][]string{{"status", "--json", "--no-snapshots"}}; !slices.EqualFunc(cli.calls, want, slices.Equal) {
+	// The main view asks for the snapshots when it opens.
+	if want := [][]string{{"status", "--json"}}; !slices.EqualFunc(cli.calls, want, slices.Equal) {
 		t.Errorf("command line calls = %q, want %q", cli.calls, want)
 	}
 	mu.Lock()

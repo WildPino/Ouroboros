@@ -82,3 +82,6 @@ func (t Target) ConfigPath() string { return t.configPath() }
 
 // CLIPath is the installed command line of the target.
 func (t Target) CLIPath() string { return t.path(cliPath) }
+
+// AppPath is the installed Ouroboros.exe of the target.
+func (t Target) AppPath() string { return t.path(appPath) }

@@ -83,7 +83,7 @@ func TestServe(t *testing.T) {
 }
 
 func TestEmbeddedPage(t *testing.T) {
-	for _, name := range []string{"index.html", "app.js", "bridge.js", "setup.js", "strings.js", "ui.js", "app.css"} {
+	for _, name := range []string{"index.html", "app.js", "bridge.js", "main.js", "setup.js", "strings.js", "ui.js", "app.css"} {
 		if _, err := fs.Stat(WebFS(), name); err != nil {
 			t.Errorf("%s is not embedded: %v", name, err)
 		}
