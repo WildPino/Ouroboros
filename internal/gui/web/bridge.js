@@ -58,6 +58,11 @@ export function onEvent(name, fn) {
 
 export const api = Object.freeze({
   appInfo: () => call("app.info"),
+  drives: () => call("setup.drives"),
+  suggestedFolders: () => call("setup.suggestedFolders"),
+  // The password is sent once and not kept by the page or by Go; it may be
+  // left out once the storage exists.
+  setup: (repository, sources, password) => call("setup.run", { repository, sources, password }),
   pickFolder: (start) => call("dialog.pickFolder", { start: start || "" }),
   status: (withSnapshots) => call("status.get", { withSnapshots }),
   backupNow: (job) => call("job.backupNow", { job }),

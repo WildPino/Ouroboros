@@ -21,13 +21,22 @@ type fakeCLI struct {
 	errs    map[string]error
 	started []string
 	done    func(json.RawMessage, error)
+	// stdin holds what each call read from its standard input.
+	stdin map[string]string
 }
 
-func (f *fakeCLI) Run(_ context.Context, args []string, _ io.Reader, _ func(string, json.RawMessage)) (json.RawMessage, error) {
+func (f *fakeCLI) Run(_ context.Context, args []string, in io.Reader, _ func(string, json.RawMessage)) (json.RawMessage, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	key := strings.Join(args, " ")
 	f.calls = append(f.calls, key)
+	if in != nil {
+		b, _ := io.ReadAll(in)
+		if f.stdin == nil {
+			f.stdin = map[string]string{}
+		}
+		f.stdin[key] = string(b)
+	}
 	if err := f.errs[key]; err != nil {
 		return nil, err
 	}

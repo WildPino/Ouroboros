@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"runtime"
 	"sync"
 	"time"
@@ -41,6 +42,8 @@ type Options struct {
 	Files fs.FS
 	// StartPage is the first page; empty means StartPage.
 	StartPage string
+	// Setup is what the first setup works with.
+	Setup SetupDeps
 	// Refused, if set, is told about every navigation, request, message,
 	// popup, download or permission the window refused.
 	Refused func(what, uri string)
@@ -79,8 +82,8 @@ func Run(opts Options) error {
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
 			Title:     "Ouroboros",
-			Width:     960,
-			Height:    680,
+			Width:     900,
+			Height:    640,
 			IconName:  "APP",
 			Center:    true,
 			ClassName: ClassName,
@@ -136,6 +139,9 @@ func Run(opts Options) error {
 				post(b)
 			}
 		},
+		Drives:    Drives,
+		Suggested: SuggestedFolders,
+		Setup:     opts.Setup,
 	})
 	c.MessageCallback = func(message string) {
 		go func() {
@@ -188,6 +194,7 @@ var (
 	setForegroundWindow = user32.NewProc("SetForegroundWindow")
 	showWindow          = user32.NewProc("ShowWindow")
 	isIconic            = user32.NewProc("IsIconic")
+	postMessage         = user32.NewProc("PostMessageW")
 )
 
 // FindWindow returns the Ouroboros window open in this session, or 0.
@@ -195,6 +202,65 @@ func FindWindow() uintptr {
 	class, _ := windows.UTF16PtrFromString(ClassName)
 	h, _, _ := findWindow.Call(uintptr(unsafe.Pointer(class)), 0)
 	return h
+}
+
+// closeTimeout bounds the wait for another window to close.
+const closeTimeout = 10 * time.Second
+
+// CloseOpenWindow asks the Ouroboros window open in this session, if any,
+// to close, and reports whether none is left within closeTimeout.
+func CloseOpenWindow() bool {
+	hwnd := FindWindow()
+	return hwnd == 0 || CloseWindow(hwnd, closeTimeout)
+}
+
+// CloseWindow asks the Ouroboros window hwnd to close and waits up to
+// timeout for its process to end.
+func CloseWindow(hwnd uintptr, timeout time.Duration) bool {
+	p, err := windowProcess(hwnd, windows.SYNCHRONIZE)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(p)
+	const wmClose = 0x0010
+	if r, _, _ := postMessage.Call(hwnd, wmClose, 0, 0); r == 0 {
+		return false
+	}
+	ev, err := windows.WaitForSingleObject(p, uint32(timeout.Milliseconds()))
+	return err == nil && ev == windows.WAIT_OBJECT_0
+}
+
+// sameProgram reports whether the window hwnd belongs to a process of this
+// executable file. When that cannot be told, it answers true, so the open
+// window is kept.
+func sameProgram(hwnd uintptr) bool {
+	p, err := windowProcess(hwnd, 0)
+	if err != nil {
+		return true
+	}
+	defer windows.CloseHandle(p)
+	buf := make([]uint16, windows.MAX_LONG_PATH)
+	n := uint32(len(buf))
+	if err := windows.QueryFullProcessImageName(p, 0, &buf[0], &n); err != nil {
+		return true
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return true
+	}
+	a, errA := os.Stat(windows.UTF16ToString(buf[:n]))
+	b, errB := os.Stat(self)
+	return errA != nil || errB != nil || os.SameFile(a, b)
+}
+
+// windowProcess opens the process that owns hwnd with access, plus the
+// right to read its name.
+func windowProcess(hwnd uintptr, access uint32) (windows.Handle, error) {
+	var pid uint32
+	if _, err := windows.GetWindowThreadProcessId(windows.HWND(hwnd), &pid); err != nil {
+		return 0, err
+	}
+	return windows.OpenProcess(access|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 }
 
 // singleInstance makes sure only one window runs per session. A named
@@ -214,6 +280,12 @@ func singleInstance() (func(), error) {
 	}
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
 		if hwnd := FindWindow(); hwnd != 0 {
+			// Another Ouroboros.exe, such as a newer download while the
+			// installed one is open, takes over: setup must not replace
+			// a program that runs (docs/DESIGN.md §12.8, question 4).
+			if !sameProgram(hwnd) && CloseWindow(hwnd, closeTimeout) {
+				return release, nil
+			}
 			const swRestore = 9
 			if r, _, _ := isIconic.Call(hwnd); r != 0 {
 				_, _, _ = showWindow.Call(hwnd, swRestore)

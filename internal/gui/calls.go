@@ -22,14 +22,17 @@ type AppInfo struct {
 // them.
 func (b *Bridge) table() map[string]handler {
 	return map[string]handler{
-		"app.info":          b.appInfo,
-		"dialog.pickFolder": b.pickFolder,
-		"status.get":        b.statusGet,
-		"job.backupNow":     b.backupNow,
-		"task.pause":        b.pauseResume("pause"),
-		"task.resume":       b.pauseResume("resume"),
-		"snapshots.list":    b.snapshotsList,
-		"snapshots.ls":      b.snapshotsLs,
+		"app.info":               b.appInfo,
+		"setup.drives":           b.setupDrives,
+		"setup.suggestedFolders": b.setupSuggested,
+		"setup.run":              b.setupRun,
+		"dialog.pickFolder":      b.pickFolder,
+		"status.get":             b.statusGet,
+		"job.backupNow":          b.backupNow,
+		"task.pause":             b.pauseResume("pause"),
+		"task.resume":            b.pauseResume("resume"),
+		"snapshots.list":         b.snapshotsList,
+		"snapshots.ls":           b.snapshotsLs,
 	}
 }
 
@@ -58,6 +61,9 @@ func (b *Bridge) pickFolder(ctx context.Context, raw json.RawMessage) (any, erro
 	if err != nil {
 		return nil, err
 	}
+	// The picker belongs to the elevated window, which programs without
+	// elevation cannot drive, so what it returns was chosen by the user.
+	b.setup.offer(path)
 	return struct {
 		Path string `json:"path"`
 	}{path}, nil
@@ -109,18 +115,7 @@ func (b *Bridge) backupNow(ctx context.Context, raw json.RawMessage) (any, error
 	}
 	job := a.Job
 	err = b.deps.CLI.Start([]string{"run", "--json", "--force", "--job", job}, func(data json.RawMessage, err error) {
-		if b.deps.Emit == nil {
-			return
-		}
-		ev := struct {
-			Job    string          `json:"job"`
-			Result json.RawMessage `json:"result,omitempty"`
-			Error  *Error          `json:"error,omitempty"`
-		}{Job: job, Result: data}
-		if err != nil {
-			ev.Error = toError(err)
-		}
-		b.deps.Emit(Event{Event: "backup", Data: ev})
+		b.emitBackup(job, data, err)
 	})
 	if err != nil {
 		return nil, err

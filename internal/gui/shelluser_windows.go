@@ -3,6 +3,7 @@ package gui
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"golang.org/x/sys/windows"
@@ -29,23 +30,72 @@ func DataPath() (string, error) {
 // shellLocalAppData returns the local application data folder of the
 // account that runs the desktop shell.
 func shellLocalAppData() (string, error) {
-	shell := windows.GetShellWindow()
-	if shell == 0 {
-		return "", errors.New("no desktop shell")
-	}
-	var pid uint32
-	if _, err := windows.GetWindowThreadProcessId(shell, &pid); err != nil {
-		return "", err
-	}
-	p, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	token, err := shellToken()
 	if err != nil {
-		return "", err
-	}
-	defer windows.CloseHandle(p)
-	var token windows.Token
-	if err := windows.OpenProcessToken(p, windows.TOKEN_QUERY|windows.TOKEN_IMPERSONATE|windows.TOKEN_DUPLICATE, &token); err != nil {
 		return "", err
 	}
 	defer token.Close()
 	return token.KnownFolderPath(windows.FOLDERID_LocalAppData, windows.KF_FLAG_DEFAULT)
+}
+
+// shellToken opens the access token of the desktop shell's process, with
+// the rights SHGetKnownFolderPath needs.
+func shellToken() (windows.Token, error) {
+	shell := windows.GetShellWindow()
+	if shell == 0 {
+		return 0, errors.New("no desktop shell")
+	}
+	var pid uint32
+	if _, err := windows.GetWindowThreadProcessId(shell, &pid); err != nil {
+		return 0, err
+	}
+	p, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return 0, err
+	}
+	defer windows.CloseHandle(p)
+	var token windows.Token
+	if err := windows.OpenProcessToken(p, windows.TOKEN_QUERY|windows.TOKEN_IMPERSONATE|windows.TOKEN_DUPLICATE, &token); err != nil {
+		return 0, err
+	}
+	return token, nil
+}
+
+// SuggestedFolders returns Documents, Desktop and Pictures of the user of
+// the desktop, those that exist, and that user's profile folder. When an
+// administrator approved the prompt for a standard user, the window runs as
+// the administrator, but the folders to suggest are the standard user's
+// (docs/DESIGN.md §12.8, question 5). Without a shell they are the window's
+// own account's, and OwnAccount says so.
+func SuggestedFolders() (Suggested, error) {
+	token, err := shellToken()
+	own := err != nil
+	if own {
+		// The zero token is the window's own account.
+		token = 0
+	} else {
+		defer token.Close()
+	}
+	profile, err := token.KnownFolderPath(windows.FOLDERID_Profile, windows.KF_FLAG_DEFAULT)
+	if err != nil {
+		return Suggested{}, fmt.Errorf("locate the user's profile: %w", err)
+	}
+	s := Suggested{Profile: profile, OwnAccount: own}
+	for _, k := range []struct {
+		name string
+		id   *windows.KNOWNFOLDERID
+	}{
+		{"Documents", windows.FOLDERID_Documents},
+		{"Desktop", windows.FOLDERID_Desktop},
+		{"Pictures", windows.FOLDERID_Pictures},
+	} {
+		path, err := token.KnownFolderPath(k.id, windows.KF_FLAG_DEFAULT)
+		if err != nil {
+			continue
+		}
+		if fi, err := os.Stat(path); err == nil && fi.IsDir() {
+			s.Folders = append(s.Folders, Folder{Name: k.name, Path: path})
+		}
+	}
+	return s, nil
 }

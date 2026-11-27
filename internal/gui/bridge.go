@@ -69,6 +69,7 @@ type handler func(ctx context.Context, args json.RawMessage) (any, error)
 type Bridge struct {
 	deps  Deps
 	calls map[string]handler
+	setup setupState
 }
 
 // Deps is what the bridge works with. Tests replace all of it.
@@ -82,6 +83,12 @@ type Deps struct {
 	PickFolder func(ctx context.Context, start string) (string, error)
 	// Emit sends an event to the page. It may be called from any goroutine.
 	Emit func(Event)
+	// Drives lists the drives that can hold the backups.
+	Drives func() ([]Drive, error)
+	// Suggested returns the folders suggested for the first backup.
+	Suggested func() (Suggested, error)
+	// Setup is what the first setup works with.
+	Setup SetupDeps
 }
 
 // NewBridge returns a bridge with the calls of the contract.
