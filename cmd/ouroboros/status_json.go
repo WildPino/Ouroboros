@@ -58,6 +58,7 @@ type maintenanceOut struct {
 
 type jobOut struct {
 	Name           string     `json:"name"`
+	Paths          []string   `json:"paths"`
 	LastSuccess    *time.Time `json:"last_success"`
 	LastAttempt    *time.Time `json:"last_attempt"`
 	Failed         bool       `json:"failed"`
@@ -66,6 +67,7 @@ type jobOut struct {
 	Due            bool       `json:"due"`
 	Snapshots      *int       `json:"snapshots"`
 	PredictedBytes *uint64    `json:"predicted_growth_bytes"`
+	LastWarnings   int        `json:"last_backup_warnings"`
 }
 
 type recordOut struct {
@@ -119,12 +121,14 @@ func statusJSON(r statusReport) statusOut {
 	out.Progress = r.progress
 	for _, j := range r.jobs {
 		jo := jobOut{
-			Name:        j.name,
-			LastSuccess: timeOrNil(j.state.LastSuccess),
-			LastAttempt: timeOrNil(j.state.LastAttempt),
-			Failed:      j.state.Failed(),
-			NextRun:     timeOrNil(j.next),
-			Due:         j.due,
+			Name:         j.name,
+			Paths:        append([]string{}, j.paths...),
+			LastSuccess:  timeOrNil(j.state.LastSuccess),
+			LastWarnings: j.warnings,
+			LastAttempt:  timeOrNil(j.state.LastAttempt),
+			Failed:       j.state.Failed(),
+			NextRun:      timeOrNil(j.next),
+			Due:          j.due,
 		}
 		if jo.Failed {
 			jo.LastError = j.state.LastError

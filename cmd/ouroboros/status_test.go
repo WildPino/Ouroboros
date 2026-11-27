@@ -155,6 +155,10 @@ func TestStatusJSON(t *testing.T) {
 		s.Jobs[0].Snapshots == nil || *s.Jobs[0].Snapshots != 2 || s.Maintenance.LastPrune != nil {
 		t.Errorf("jobs %+v maintenance %+v", s.Jobs, s.Maintenance)
 	}
+	// The newest successful backup had no warnings; the older one had 2.
+	if s.Jobs[0].LastWarnings != 0 || len(s.Jobs[0].Paths) != 1 {
+		t.Errorf("job warnings %d paths %q", s.Jobs[0].LastWarnings, s.Jobs[0].Paths)
+	}
 	if len(s.Recent) != 2 || s.Recent[0].Error != "source missing" || s.Recent[1].Warnings != 2 {
 		t.Errorf("recent problems %+v", s.Recent)
 	}
@@ -203,5 +207,21 @@ func TestStatusPaused(t *testing.T) {
 	s := got.Data
 	if s.Task.Installed == nil || !*s.Task.Installed || s.Task.Paused == nil || !*s.Task.Paused {
 		t.Fatalf("task %+v", s.Task)
+	}
+}
+
+func TestLastBackupWarnings(t *testing.T) {
+	h := []state.Record{
+		{Kind: state.KindBackup, Job: "docs", OK: true},
+		{Kind: state.KindBackup, Job: "docs", OK: true, Warnings: 3},
+		{Kind: state.KindBackup, Job: "docs", Error: "boom"},
+		{Kind: state.KindBackup, Job: "photos", OK: true, Warnings: 9},
+		{Kind: state.KindPrune, OK: true, Warnings: 1},
+	}
+	if n := lastBackupWarnings(h, "docs"); n != 3 {
+		t.Errorf("docs: %d", n)
+	}
+	if n := lastBackupWarnings(h, "music"); n != 0 {
+		t.Errorf("music: %d", n)
 	}
 }

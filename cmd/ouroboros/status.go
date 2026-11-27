@@ -57,8 +57,11 @@ func newStatusCmd(opts *options) *cobra.Command {
 
 // jobStatus is the status of one job.
 type jobStatus struct {
-	name       string
-	state      state.JobState
+	name  string
+	paths []string
+	state state.JobState
+	// warnings of the newest successful backup.
+	warnings   int
 	next       time.Time
 	due        bool
 	snapshots  int
@@ -183,7 +186,7 @@ func gatherStatus(ctx context.Context, opts *options, sopts statusOptions, cfg *
 		js := st.Jobs[j.Name]
 		g, ok := space.PredictGrowth(state.BackupGrowth(history, j.Name), cfg.Space.GrowthFactor)
 		jst := jobStatus{
-			name: j.Name, state: js,
+			name: j.Name, paths: j.Paths, state: js, warnings: lastBackupWarnings(history, j.Name),
 			next:      scheduler.NextRun(js, j.Interval.Std(), cfg.Schedule.RetryAfter.Std()),
 			due:       scheduler.JobDue(js, j.Interval.Std(), cfg.Schedule.RetryAfter.Std(), now),
 			predicted: g, hasHistory: ok, knowsSnaps: rep.snapsKnown,
@@ -196,6 +199,17 @@ func gatherStatus(ctx context.Context, opts *options, sopts statusOptions, cfg *
 		rep.jobs = append(rep.jobs, jst)
 	}
 	return rep
+}
+
+// lastBackupWarnings returns the warnings of the newest successful backup
+// of job in the history.
+func lastBackupWarnings(history []state.Record, job string) int {
+	for i := len(history) - 1; i >= 0; i-- {
+		if r := history[i]; r.Kind == state.KindBackup && r.Job == job && r.OK {
+			return r.Warnings
+		}
+	}
+	return 0
 }
 
 func formatTime(t time.Time) string {

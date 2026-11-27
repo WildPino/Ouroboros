@@ -90,6 +90,7 @@ Without administrator rights the snapshot fields are also `null` and
   "jobs": [
     {
       "name": "docs",
+      "paths": ["D:\\Projects"],
       "last_success": "2026-05-02T08:00:00Z",
       "last_attempt": "2026-05-02T09:00:00Z",
       "failed": true,
@@ -97,7 +98,8 @@ Without administrator rights the snapshot fields are also `null` and
       "next_run": "2026-05-02T09:30:00Z",
       "due": true,
       "snapshots": 2,
-      "predicted_growth_bytes": 157286400
+      "predicted_growth_bytes": 157286400,
+      "last_backup_warnings": 0
     }
   ],
   "recent_problems": [
@@ -119,7 +121,9 @@ The example shows the `data` field of the result line.
 | `progress` | while `running`, what the run is doing (see `run` below); otherwise `null` |
 | `jobs[].failed` | the last attempt came after the last success; `last_error` is then set |
 | `jobs[].due` | the job runs at the next tick |
+| `jobs[].paths` | the folders the job backs up, from the configuration |
 | `jobs[].predicted_growth_bytes` | `null` before the first backup |
+| `jobs[].last_backup_warnings` | warnings of the newest successful backup, such as files that could not be read; `0` before the first |
 | `recent_problems` | up to 50 history entries that failed or had warnings, newest first; `kind` is `backup`, `reclaim`, `retention`, `prune` or `check` |
 | `problems` | what could not be determined; when not empty the exit code is `3` |
 
