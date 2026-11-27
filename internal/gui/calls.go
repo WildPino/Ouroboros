@@ -15,6 +15,12 @@ type AppInfo struct {
 	Version          string `json:"version"`
 	InstalledVersion string `json:"installedVersion"`
 	SetupNeeded      bool   `json:"setupNeeded"`
+	// Update is UpdateAvailable when this program can replace the
+	// installed one, and empty otherwise.
+	Update string `json:"update"`
+	// Uninstall is true when the window was opened to uninstall, from
+	// Windows "Installed apps".
+	Uninstall bool `json:"uninstall"`
 }
 
 // table lists the calls of the contract (docs/DESIGN.md §12.8, question 7)
@@ -23,6 +29,8 @@ type AppInfo struct {
 func (b *Bridge) table() map[string]handler {
 	return map[string]handler{
 		"app.info":               b.appInfo,
+		"app.update":             b.appUpdate,
+		"app.uninstall":          b.appUninstall,
 		"setup.drives":           b.setupDrives,
 		"setup.suggestedFolders": b.setupSuggested,
 		"setup.run":              b.setupRun,

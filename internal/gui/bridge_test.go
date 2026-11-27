@@ -153,8 +153,8 @@ func TestBridgeCalls(t *testing.T) {
 	tests := []struct {
 		message, command, result string
 	}{
-		{`{"id":1,"call":"app.info"}`, "", `{"version":"v0.2.0","installedVersion":"v0.1.0","setupNeeded":false}`},
-		{`{"id":2,"call":"app.info","args":null}`, "", `{"version":"v0.2.0","installedVersion":"v0.1.0","setupNeeded":false}`},
+		{`{"id":1,"call":"app.info"}`, "", `{"version":"v0.2.0","installedVersion":"v0.1.0","setupNeeded":false,"update":"","uninstall":false}`},
+		{`{"id":2,"call":"app.info","args":null}`, "", `{"version":"v0.2.0","installedVersion":"v0.1.0","setupNeeded":false,"update":"","uninstall":false}`},
 		{`{"id":3,"call":"status.get","args":{"withSnapshots":false}}`, "status --json --no-snapshots", `{"running":false,"jobs":[]}`},
 		{`{"id":4,"call":"status.get","args":{"withSnapshots":true}}`, "status --json", `{}`},
 		{`{"id":5,"call":"task.pause","args":{}}`, "pause --json", `{}`},

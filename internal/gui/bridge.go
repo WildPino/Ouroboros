@@ -89,6 +89,8 @@ type Deps struct {
 	Suggested func() (Suggested, error)
 	// Setup is what the first setup works with.
 	Setup SetupDeps
+	// App is what updating and uninstalling work with.
+	App AppDeps
 }
 
 // NewBridge returns a bridge with the calls of the contract.

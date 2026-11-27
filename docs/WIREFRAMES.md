@@ -335,9 +335,34 @@ Opened by "Add backup" or "Edit".
 +------------------------------------------------------------------+
 ```
 
-- `app.uninstall`. At the end: "Ouroboros was removed. One file is removed
-  at the next restart." with "Close".
-- The same screen opens when uninstalling from Windows "Installed apps".
+- `app.uninstall`. Windows then asks once more in its own message box
+  (DESIGN.md §12.3); "Cancel" there leaves this screen as it was. At the
+  end: "Ouroboros was removed. Some files are removed at the next
+  restart." with "Close".
+- While a backup runs: "A backup is running; try again when it has
+  finished." under the buttons, which stay enabled.
+- The same screen opens when uninstalling from Windows "Installed apps";
+  "Cancel" then closes the window. From Settings, "Cancel" goes back.
+
+### 7.1 Update
+
+```
++------------------------------------------------------------------+
+| Update Ouroboros                                                 |
+|                                                                  |
+| Version 0.2.0 is installed. This file is version 0.2.1.          |
+| Your settings and backups are kept.                              |
+|                                                                  |
+|                                   [Close] [Update]               |
++------------------------------------------------------------------+
+```
+
+- Shown instead of the main window when this `Ouroboros.exe` is newer than
+  the installed one and the machine is set up (`app.info`).
+- `app.update`; the buttons are disabled while it runs, with "Updating...".
+  At the end: "Ouroboros was updated to 0.2.1." with the notes, then
+  "Open Ouroboros" shows the main window. A backup running: the same line
+  as in 7.
 
 ## 8. Messages outside the window
 

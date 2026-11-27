@@ -44,6 +44,9 @@ type Options struct {
 	StartPage string
 	// Setup is what the first setup works with.
 	Setup SetupDeps
+	// App is what updating and uninstalling work with; the window adds the
+	// native confirmation.
+	App AppDeps
 	// Refused, if set, is told about every navigation, request, message,
 	// popup, download or permission the window refused.
 	Refused func(what, uri string)
@@ -129,6 +132,16 @@ func Run(opts Options) error {
 	post := func(v []byte) {
 		w.Dispatch(func() { _ = c.PostWebMessageAsJSON(string(v)) })
 	}
+	app := opts.App
+	app.Confirm = func(ctx context.Context, text string) bool {
+		ok, err := onWindowThread(ctx, w, func() (string, error) {
+			if confirmOwned(w.HWND(), text) {
+				return "yes", nil
+			}
+			return "", nil
+		})
+		return err == nil && ok == "yes"
+	}
 	bridge := NewBridge(Deps{
 		CLI:  opts.CLI,
 		Info: opts.Info,
@@ -143,6 +156,7 @@ func Run(opts Options) error {
 		Drives:    Drives,
 		Suggested: SuggestedFolders,
 		Setup:     opts.Setup,
+		App:       app,
 	})
 	c.MessageCallback = func(message string) {
 		go func() {

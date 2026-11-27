@@ -89,17 +89,18 @@ func pickFolder(hwnd uintptr, start string) (string, error) {
 	return windows.UTF16PtrToString(p), nil
 }
 
-// Confirm asks a yes or no question in a native dialog owned by the
-// window, if one is open, and reports whether the answer was yes.
-func Confirm(text string) bool {
+// confirmOwned asks an OK or Cancel question in a native dialog owned by
+// hwnd, with Cancel as the default, and reports whether the answer was OK.
+// It must run on the window's thread.
+func confirmOwned(hwnd uintptr, text string) bool {
 	t, err := windows.UTF16PtrFromString(text)
 	if err != nil {
 		return false
 	}
 	c, _ := windows.UTF16PtrFromString("Ouroboros")
-	ret, _ := windows.MessageBox(windows.HWND(FindWindow()), t, c,
-		windows.MB_YESNO|windows.MB_ICONWARNING|windows.MB_DEFBUTTON2|windows.MB_SETFOREGROUND)
-	return ret == 6 // IDYES
+	ret, _ := windows.MessageBox(windows.HWND(hwnd), t, c,
+		windows.MB_OKCANCEL|windows.MB_ICONWARNING|windows.MB_DEFBUTTON2)
+	return ret == 1 // IDOK
 }
 
 // runtimePage is Microsoft's download page for the WebView2 Runtime.

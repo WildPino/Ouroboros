@@ -491,6 +491,13 @@ bridge is treated as reachable by such programs: no call may do more than
 the window's screens let the user do, and none may change what the
 scheduled task runs as SYSTEM.
 
+Calls that remove what cannot be recovered (`app.uninstall`, and later
+`jobs.delete` and a restore over the original files) also ask in a native
+message box of the elevated window, which programs without elevation cannot
+answer, after the page's own confirmation. `app.update` installs only the
+program file the user started with administrator rights, and only when it is
+newer than the installed one, as the first setup does.
+
 Because the window runs elevated, "the user who opened the program" (§12.1)
 is taken from the Explorer process of the session, not from the elevated
 token, so that Documents and Desktop are the right ones when another
@@ -731,7 +738,18 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
      `uninstall` close an open window first, and an `Ouroboros.exe` started
      from another file than the open window's, such as a newer download,
      closes it and opens its own instead of bringing it to the front. The
-     screen that offers the update in the window is part of M8.6.
+     window does not wait for a run: its setup, update and uninstall report
+     that a backup is running and can be tried again.
+   - An `Ouroboros.exe` newer than the installed one, opened on a machine
+     that is set up, shows the update screen (WIREFRAMES §7.1); an older
+     one shows the message of WIREFRAMES §8 and does not open its window.
+     `Ouroboros.exe uninstall`, as "Installed apps" runs it, opens the
+     window on the uninstall screen, and asks with message boxes only when
+     the window cannot open.
+   - After an uninstall from the window, the WebView2 user data folder
+     (§12.6) is deleted when the window closes, as far as the ending
+     browser processes allow; anything left is a few megabytes in the
+     user's profile.
    - Each file is replaced in four steps: write `NAME.new` and check its
      SHA-256; rename the current file to `NAME.old` (allowed even while it
      runs); rename `NAME.new` to `NAME`; delete `NAME.old`, or, if it is
@@ -795,7 +813,8 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
 
    | Call | Arguments | Result | Runs |
    |---|---|---|---|
-   | `app.info` | none | version, installed version, setup needed | in process |
+   | `app.info` | none | version, installed version, setup needed, update available, opened to uninstall | in process |
+   | `app.update` | none | done, restart needed, notes; only when an update is available | install (§12.4) |
    | `setup.drives` | none | letter, label, size, free, system, removable | in process |
    | `setup.suggestedFolders` | none | name and path of profile folders (question 5) | in process |
    | `dialog.pickFolder` | start folder or none | path, or empty if cancelled | native dialog |
@@ -814,7 +833,7 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
    | `snapshots.ls` | snapshot id, folder | entries: name, type, size, time | `ls ID PATH --json` |
    | `restore.run` | snapshot id, paths, target, `overOriginal` | files restored; events `restore` | `restore ... --json` |
    | `restore.cancel` | none | done | stops the restore process |
-   | `app.uninstall` | `removeConfig` | done | uninstall (question 4) |
+   | `app.uninstall` | `removeConfig` | done, restart needed, notes; `cancelled` if the native confirmation is refused | uninstall (question 4) |
 
    Errors are `{code, message}` with `code` one of `invalid_argument`,
    `locked` (another process holds the run lock), `not_installed`,

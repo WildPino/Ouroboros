@@ -58,6 +58,9 @@ export function onEvent(name, fn) {
 
 export const api = Object.freeze({
   appInfo: () => call("app.info"),
+  update: () => call("app.update"),
+  // Go asks for confirmation in a native dialog before anything is removed.
+  uninstall: (removeConfig) => call("app.uninstall", { removeConfig }),
   drives: () => call("setup.drives"),
   suggestedFolders: () => call("setup.suggestedFolders"),
   // The password is sent once and not kept by the page or by Go; it may be
