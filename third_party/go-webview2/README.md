@@ -39,7 +39,8 @@ the root package, `pkg/edge` and `internal/w32`; the demo and the embedded
   - a resource request left without a response gets 403;
   - `PostWebMessageAsJSON`, `Respond`, `RequestURI` and `RequestMethod`
     check the HRESULT instead of the thread's last error;
-  - refusals are reported through `Chromium.Refused`.
+  - refusals are reported through `Chromium.Refused`;
+  - `window.close()` from the page calls `Chromium.CloseRequested`.
 - The window: `NewWithOptions` returns an error instead of calling
   `log.Fatal`, shows the window only once the browser is ready, takes the
   window class and a named icon resource, and scales its size to the system

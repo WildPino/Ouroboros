@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
@@ -227,5 +228,32 @@ func TestWindowPage(t *testing.T) {
 		if !strings.HasPrefix(r, "request GET (404) "+Origin+"/favicon.ico") {
 			t.Errorf("the page itself was refused: %s", r)
 		}
+	}
+}
+
+// TestWindowCloseFromPage checks that window.close() on the page closes the
+// window, as the page's "Close" and "Cancel" buttons do.
+func TestWindowCloseFromPage(t *testing.T) {
+	if os.Getenv("OUROBOROS_WINDOW_TESTS") != "1" {
+		t.Skip("set OUROBOROS_WINDOW_TESTS=1 to open the window")
+	}
+	files := fstest.MapFS{
+		"index.html": {Data: []byte(`<!doctype html><script type="module" src="close.js"></script>`)},
+		"close.js":   {Data: []byte(`setTimeout(() => window.close(), 500);`)},
+	}
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- Run(Options{DataPath: webViewData(t), CLI: &recordingCLI{}, Files: files, StartPage: Origin + "/index.html"})
+	}()
+	select {
+	case err := <-errCh:
+		if errors.Is(err, ErrRuntimeMissing) {
+			t.Skip(err)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("window.close() did not close the window")
 	}
 }

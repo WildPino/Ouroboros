@@ -16,10 +16,11 @@ import (
 // HRESULT instead of the thread's last error.
 
 var (
-	iidNavigationStartingHandler = NewGUID("{9ADBE429-F36D-432B-9DDC-F8881FBD76E3}")
-	iidNewWindowRequestedHandler = NewGUID("{D4C185FE-C81C-4989-97AF-2D3FA7AB5651}")
-	iidDownloadStartingHandler   = NewGUID("{EFEDC989-C396-41CA-83F7-07F845A55724}")
-	iidICoreWebView2_4           = NewGUID("{20D02D59-6DF2-42DC-BD06-F98A694B1302}")
+	iidNavigationStartingHandler   = NewGUID("{9ADBE429-F36D-432B-9DDC-F8881FBD76E3}")
+	iidNewWindowRequestedHandler   = NewGUID("{D4C185FE-C81C-4989-97AF-2D3FA7AB5651}")
+	iidWindowCloseRequestedHandler = NewGUID("{5C19E9E0-092F-486B-AFFA-CA8231913039}")
+	iidDownloadStartingHandler     = NewGUID("{EFEDC989-C396-41CA-83F7-07F845A55724}")
+	iidICoreWebView2_4             = NewGUID("{20D02D59-6DF2-42DC-BD06-F98A694B1302}")
 )
 
 // hresult turns a failed HRESULT into an error.
@@ -267,4 +268,29 @@ func (e *Chromium) hardenSettings() error {
 		}
 	}
 	return nil
+}
+
+// Closing.
+
+type windowCloseRequestedHandler struct {
+	vtbl *handlerVtbl
+	e    *Chromium
+}
+
+// window.close() from the page asks the host to close the window, which
+// the page's own "Close" and "Cancel" buttons use.
+var windowCloseRequestedFn = handlerVtbl{
+	_IUnknownVtbl{
+		NewComProc(func(this *windowCloseRequestedHandler, refiid *GUID, object *unsafe.Pointer) uintptr {
+			return queryHandler(unsafe.Pointer(this), iidWindowCloseRequestedHandler, refiid, object)
+		}),
+		NewComProc(func(this *windowCloseRequestedHandler) uintptr { return 1 }),
+		NewComProc(func(this *windowCloseRequestedHandler) uintptr { return 1 }),
+	},
+	NewComProc(func(this *windowCloseRequestedHandler, _ *ICoreWebView2, _ uintptr) uintptr {
+		if this.e.CloseRequested != nil {
+			this.e.CloseRequested()
+		}
+		return 0
+	}),
 }

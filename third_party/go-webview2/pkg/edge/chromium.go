@@ -33,6 +33,11 @@ type Chromium struct {
 	navigationStarting    *navigationStartingHandler
 	newWindowRequested    *newWindowRequestedHandler
 	downloadStarting      *downloadStartingHandler
+	windowCloseRequested  *windowCloseRequestedHandler
+
+	// CloseRequested, if set, is called on the window's thread when the
+	// page calls window.close().
+	CloseRequested func()
 
 	environment *ICoreWebView2Environment
 
@@ -81,6 +86,7 @@ func NewChromium() *Chromium {
 	e.navigationStarting = &navigationStartingHandler{vtbl: &navigationStartingFn, e: e}
 	e.newWindowRequested = &newWindowRequestedHandler{vtbl: &newWindowRequestedFn, e: e}
 	e.downloadStarting = &downloadStartingHandler{vtbl: &downloadStartingFn, e: e}
+	e.windowCloseRequested = &windowCloseRequestedHandler{vtbl: &windowCloseRequestedFn, e: e}
 	return e
 }
 
@@ -293,6 +299,13 @@ func (e *Chromium) register() error {
 	if err := e.addDownloadStarting(); err != nil {
 		return err
 	}
+	// Without it the page's close buttons do nothing, which is not a
+	// reason to refuse the window.
+	_, _, _ = v.AddWindowCloseRequested.Call(
+		uintptr(unsafe.Pointer(e.webview)),
+		uintptr(unsafe.Pointer(e.windowCloseRequested)),
+		uintptr(unsafe.Pointer(&token)),
+	)
 	return e.hardenSettings()
 }
 

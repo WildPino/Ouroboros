@@ -103,6 +103,7 @@ func Run(opts Options) error {
 		}
 	}
 	c.Refused = refused
+	c.CloseRequested = w.Destroy
 	c.NavigationAllowed = SameOrigin
 	c.MessageSourceAllowed = SameOrigin
 	c.WebResourceRequestedCallback = func(req *edge.ICoreWebView2WebResourceRequest, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
