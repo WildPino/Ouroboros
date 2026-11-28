@@ -85,4 +85,9 @@ export const api = Object.freeze({
   deletePreview: (name) => call("jobs.deletePreview", { name }),
   // Go asks for confirmation in a native dialog before deleting.
   deleteJob: (name, confirm) => call("jobs.delete", { name, confirm }),
+  // An empty target restores to a new folder on the desktop. Go asks for
+  // confirmation in a native dialog before restoring over the originals.
+  restore: (snapshot, paths, target, overOriginal) => call("restore.run", { snapshot, paths, target, overOriginal }),
+  stopRestore: () => call("restore.cancel"),
+  openRestored: () => call("restore.openFolder"),
 });

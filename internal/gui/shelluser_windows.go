@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -98,4 +99,35 @@ func SuggestedFolders() (Suggested, error) {
 		}
 	}
 	return s, nil
+}
+
+// RestoreTarget returns a folder named after the day on the desktop of the
+// signed-in user, such as "Restored 2026-11-25", that does not exist yet.
+func RestoreTarget(now time.Time) (string, error) {
+	token, err := shellToken()
+	if err != nil {
+		token = 0
+	} else {
+		defer token.Close()
+	}
+	desktop, err := token.KnownFolderPath(windows.FOLDERID_Desktop, windows.KF_FLAG_DEFAULT)
+	if err != nil {
+		return "", fmt.Errorf("locate the desktop: %w", err)
+	}
+	return newFolderName(desktop, "Restored "+now.Format("2006-01-02"))
+}
+
+// newFolderName returns dir\name, or dir\name (2) and so on, whichever does
+// not exist yet.
+func newFolderName(dir, name string) (string, error) {
+	for i := 1; i <= 100; i++ {
+		p := filepath.Join(dir, name)
+		if i > 1 {
+			p = filepath.Join(dir, fmt.Sprintf("%s (%d)", name, i))
+		}
+		if _, err := os.Lstat(p); os.IsNotExist(err) {
+			return p, nil
+		}
+	}
+	return "", fmt.Errorf("%s already has 100 folders named %s", dir, name)
 }

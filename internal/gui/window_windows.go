@@ -160,6 +160,10 @@ func Run(opts Options) error {
 		Setup:     opts.Setup,
 		App:       app,
 		Config:    opts.Config,
+		Restore: RestoreDeps{
+			DefaultTarget: func() (string, error) { return RestoreTarget(time.Now()) },
+			OpenFolder:    openInExplorer,
+		},
 	})
 	c.MessageCallback = func(message string) {
 		go func() {

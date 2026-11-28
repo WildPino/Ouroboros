@@ -48,6 +48,9 @@ func (b *Bridge) table() map[string]handler {
 		"jobs.removed":           b.jobsRemoved,
 		"jobs.deletePreview":     b.jobsDeletePreview,
 		"jobs.delete":            b.jobsDelete,
+		"restore.run":            b.restoreRun,
+		"restore.cancel":         b.restoreCancel,
+		"restore.openFolder":     b.restoreOpenFolder,
 	}
 }
 

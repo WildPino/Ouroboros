@@ -310,7 +310,9 @@ Opened by "Add backup" or "Edit".
 - "A new folder" can be changed with `dialog.pickFolder`.
 - "The original place" asks again: "Files in the original folders with the
   same names will be replaced by the versions from today 14:02. Continue?"
-- "Restore" calls `restore.run`.
+  Windows then asks once more in its own message box (DESIGN.md §12.3).
+- "Restore" calls `restore.run`. Files go below the new folder with their
+  full path, as on the command line: `Restored 2026-11-25\C\Users\...`.
 
 ### 6.3 Restoring
 
@@ -326,6 +328,8 @@ Opened by "Add backup" or "Edit".
   many files were restored before stopping.
 - At the end: "1,204 files restored to Desktop\Restored 2026-11-25" with
   "Open folder" and "Done". A restore that matched nothing says so.
+  "Open folder" calls `restore.openFolder`; after a restore to the original
+  place there is only "Done".
 
 ## 7. Uninstall
 

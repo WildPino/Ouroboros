@@ -846,8 +846,9 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
    | `jobs.delete` | removed job name, typed confirmation | done; events `delete`; `cancelled` without the native confirmation | `forget-job NAME --confirm NAME --json` |
    | `snapshots.list` | job name | id, time, size, pinned | `snapshots --job NAME --json` |
    | `snapshots.ls` | snapshot id, folder | entries: name, type, size, time | `ls ID PATH --json` |
-   | `restore.run` | snapshot id, paths, target, `overOriginal` | files restored; events `restore` | `restore ... --json` |
-   | `restore.cancel` | none | done | stops the restore process |
+   | `restore.run` | snapshot id, paths, target (empty for a new folder on the desktop), `overOriginal` | files restored; events `restore`; `cancelled` when stopped or without the native confirmation | `restore ID --target DIR --include PATH... --json`, or `--original` |
+   | `restore.cancel` | none | stopped or not | stops the restore process |
+   | `restore.openFolder` | none | opened | shows the folder of the window's last restore in Explorer, as the signed-in user |
    | `app.uninstall` | `removeConfig` | done, restart needed, notes; `cancelled` if the native confirmation is refused | uninstall (question 4) |
 
    Errors are `{code, message}` with `code` one of `invalid_argument`,
@@ -872,6 +873,13 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
    - While visible, the window refreshes `status --json` without snapshots
      every 5 seconds and with snapshots when it opens, after each action it
      started, and when a run ends.
+   - A restore goes to a new folder named after the day on the signed-in
+     user's desktop, to a folder chosen in the picker, or, with
+     `overOriginal`, back where each chosen file or folder was:
+     `restore --original` restores each one from the snapshot's copy of the
+     folder holding it into that folder, so folders above it keep their
+     attributes and other files there are left alone. Closing the window
+     stops a running restore like "Stop".
    - Restore and deletion are started by the window and report progress
      through their own `--json` events. Only restore can be cancelled; a
      cancelled restore leaves the files restored so far, and the window says

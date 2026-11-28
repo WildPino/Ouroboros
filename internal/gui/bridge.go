@@ -77,6 +77,7 @@ type Bridge struct {
 	configMu sync.Mutex
 	// deleting is set while jobs.delete runs.
 	deleting atomic.Bool
+	restore  restoreState
 }
 
 // Deps is what the bridge works with. Tests replace all of it.
@@ -100,6 +101,8 @@ type Deps struct {
 	App AppDeps
 	// Config is what the configuration calls work with.
 	Config ConfigDeps
+	// Restore is what the restore calls work with.
+	Restore RestoreDeps
 }
 
 // NewBridge returns a bridge with the calls of the contract.
