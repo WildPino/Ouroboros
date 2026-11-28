@@ -79,10 +79,20 @@ func runInstall(self string, selfErr error) int {
 		message("Ouroboros cannot be installed: "+err.Error(), windows.MB_ICONERROR)
 		return exitError
 	}
+	ours, theirs := displayVersion(version), displayVersion(prev)
 	q := fmt.Sprintf("Install Ouroboros %s for all users of this computer?\n\nProgram: %s\nConfiguration and logs: %s",
-		version, in.ProgramDir, in.DataDir)
+		ours, in.ProgramDir, in.DataDir)
 	if prev != "" {
-		q = fmt.Sprintf("Update Ouroboros from %s to %s?\n\nThe configuration and the backups are kept.", prev, version)
+		switch newer, older := setup.Relate(version, prev); {
+		case older:
+			message(fmt.Sprintf("A newer version of Ouroboros (%s) is installed. This file is version %s; nothing was changed.",
+				theirs, ours), windows.MB_ICONINFORMATION)
+			return exitCancelled
+		case newer:
+			q = fmt.Sprintf("Update Ouroboros from %s to %s?\n\nThe configuration and the backups are kept.", theirs, ours)
+		default:
+			q = fmt.Sprintf("Repair Ouroboros %s?\n\nIts files are written again; the configuration and the backups are kept.", ours)
+		}
 	}
 	if message(q, windows.MB_OKCANCEL|windows.MB_ICONQUESTION) != idOK {
 		return exitCancelled
@@ -99,7 +109,7 @@ func runInstall(self string, selfErr error) int {
 		return exitError
 	}
 	text := fmt.Sprintf("Ouroboros %s is installed in %s.\n\nThe command line is \"ouroboros\" in a new terminal.",
-		version, in.ProgramDir)
+		ours, in.ProgramDir)
 	if res.TaskUpdated {
 		text += "\nThe scheduled task runs the installed command line."
 	}

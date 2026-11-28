@@ -155,14 +155,13 @@ Build two versions from two different commits, so that the second is newer:
 Copy both to the test machine. The command lines below run in an
 Administrator PowerShell unless they say otherwise.
 
-1. **Install.** Double-click `Ouroboros-old.exe` from Explorer: Windows asks
-   for administrator rights and shows the icon; the message says the window
-   is not part of this build. Then run `.\Ouroboros-old.exe install` and
-   confirm. Check:
+1. **Install.** Run `.\Ouroboros-old.exe install`: a message asks to install
+   for all users; confirm. (Double-clicking it would start the guided setup
+   instead, tested in the next section.) Check:
    - `C:\Program Files\Ouroboros` holds `Ouroboros.exe`, `LICENSE`,
      `bin\ouroboros.exe`, `restic\restic.exe` and `restic\LICENSE`, and
      nothing ending in `.old` or `.new`;
-   - the Start menu has "Ouroboros", which opens the same message;
+   - the Start menu has "Ouroboros", which opens the window;
    - Settings, Apps, "Installed apps" lists Ouroboros with its version,
      the publisher "SirProjects" and its size;
    - in a new terminal that is not elevated, `ouroboros version` prints the
@@ -174,8 +173,8 @@ Administrator PowerShell unless they say otherwise.
 2. **Configure and schedule.** Create the configuration with
    `ouroboros config init > C:\ProgramData\Ouroboros\ouroboros.toml`, set the
    test repository and one job in it, and run
-   `ouroboros config validate`. Run `.\Ouroboros-old.exe install` again: the
-   same version repairs the installation, and because the configuration was
+   `ouroboros config validate`. Run `.\Ouroboros-old.exe install` again: it
+   asks to repair the same version, and because the configuration was
    edited by hand and has no `restic_path`, the final message asks to set
    `restic_path = 'C:\Program Files\Ouroboros\restic\restic.exe'`, without
    changing the file. Set it, then run `ouroboros init`,
@@ -189,12 +188,12 @@ Administrator PowerShell unless they say otherwise.
    `schtasks /Query /TN \Ouroboros\Tick /XML` still runs
    `C:\Program Files\Ouroboros\bin\ouroboros.exe`.
 4. **Update while the installed program runs.** Open "Ouroboros" from the
-   Start menu and leave its message open; run `.\Ouroboros-new.exe install`
-   again. The message says that replaced files are deleted at the next
-   restart; `Ouroboros.exe.old` is in the program folder until then, and is
-   gone after a restart.
-5. **Refuse an older version.** `.\Ouroboros-old.exe install` must refuse,
-   saying that a newer version is installed, and change nothing.
+   Start menu and leave its window open; run `.\Ouroboros-new.exe install`
+   again. The open window closes, the files are replaced, and nothing ending
+   in `.old` or `.new` is left in the program folder.
+5. **Refuse an older version.** `.\Ouroboros-old.exe install` refuses at
+   once, without asking first, saying that a newer version is installed,
+   and changes nothing.
 6. **Pause survives an update.** `ouroboros pause`, then
    `.\Ouroboros-new.exe install`: `ouroboros status` still says paused. Run
    `ouroboros resume`.
@@ -363,3 +362,5 @@ files and a subfolder:
    window says how many files were restored, and Task Manager shows no
    `restic.exe` left. Start another and close the window instead: again no
    `restic.exe` is left.
+
+
