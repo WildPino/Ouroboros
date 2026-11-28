@@ -38,7 +38,18 @@ All notable changes are listed here. The format follows
 
 ### Changed
 
-- `status` reports each job's folders and the warnings of its last backup.
+- `status` reports each job's folders and the warnings of its last backup,
+  and shows a job that the run in progress is backing up as running instead
+  of failed.
+
+### Fixed
+
+- `init --password-stdin` ignores the byte order mark that Windows
+  PowerShell 5.1 can put before piped text, which became part of the stored
+  password, and refuses a password that is not UTF-8.
+- A run of the scheduled task, as `SYSTEM`, was invisible to `status` in an
+  administrator console, which reported that it could not tell whether a
+  run was in progress.
 
 ## [0.1.0] - 2026-11-25
 
