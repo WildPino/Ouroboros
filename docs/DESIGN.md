@@ -243,7 +243,11 @@ If a backup fails because the disk is full:
   progress is never stopped by unplugging, since restic would be killed and
   the work lost.
 - `ouroboros run` acquires a global named mutex `Global\Ouroboros`; if already
-  held, it exits immediately with code 0 (another run in progress).
+  held, it exits immediately with code 0 (another run in progress). The
+  mutex is created with access for SYSTEM and Administrators only, so that
+  an administrator sees a run of the scheduled task; a mutex that exists
+  but cannot be opened counts as held. While a run backs up a job, `status`
+  shows that job as running rather than as a failed attempt.
 - A job is due when `now ≥ last_success + interval`, or, if the last attempt
   failed, when `now ≥ last_attempt + retry_after` (default 30 min). After a
   failure only `retry_after` counts, so a failing job is retried every

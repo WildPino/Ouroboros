@@ -68,7 +68,14 @@ type jobStatus struct {
 	predicted  uint64
 	hasHistory bool
 	knowsSnaps bool
+	// running means the run in progress is backing up this job: its
+	// attempt is recorded at the start, so until the end it would read as
+	// failed.
+	running bool
 }
+
+// failed reports a last attempt that ended without success.
+func (j jobStatus) failed() bool { return j.state.Failed() && !j.running }
 
 // statusReport is everything status shows. Unknown values are reported in
 // problems instead of failing the command.
@@ -191,6 +198,9 @@ func gatherStatus(ctx context.Context, opts *options, sopts statusOptions, cfg *
 			due:       scheduler.JobDue(js, j.Interval.Std(), cfg.Schedule.RetryAfter.Std(), now),
 			predicted: g, hasHistory: ok, knowsSnaps: rep.snapsKnown,
 		}
+		if p := rep.progress; p != nil && strings.EqualFold(p.Job, j.Name) && !js.LastAttempt.Before(p.Started) {
+			jst.running = true
+		}
 		for _, sn := range rep.snapshots {
 			if strings.EqualFold(sn.Job(), j.Name) {
 				jst.snapshots++
@@ -269,7 +279,9 @@ func writeStatus(w io.Writer, r statusReport, now time.Time) {
 		attempt := "-"
 		if !j.state.LastAttempt.IsZero() {
 			attempt = "ok"
-			if j.state.Failed() {
+			if j.running {
+				attempt = "running"
+			} else if j.failed() {
 				attempt = "FAILED " + formatTime(j.state.LastAttempt)
 			}
 		}
@@ -289,7 +301,7 @@ func writeStatus(w io.Writer, r statusReport, now time.Time) {
 	}
 	tw.Flush()
 	for _, j := range r.jobs {
-		if j.state.Failed() && j.state.LastError != "" {
+		if j.failed() && j.state.LastError != "" {
 			fmt.Fprintf(w, "\n%s: %s\n", j.name, j.state.LastError)
 		}
 	}

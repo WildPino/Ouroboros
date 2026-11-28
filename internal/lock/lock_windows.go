@@ -5,9 +5,26 @@ package lock
 import (
 	"fmt"
 	"runtime"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
+
+// mutexSDDL gives SYSTEM and Administrators full access to the mutex. The
+// default would follow the creator's token: a mutex created by the
+// scheduled task, as SYSTEM, could then not be opened by an administrator,
+// whose status and window would not see the run.
+const mutexSDDL = "D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+func securityAttributes() (*windows.SecurityAttributes, error) {
+	sd, err := windows.SecurityDescriptorFromString(mutexSDDL)
+	if err != nil {
+		return nil, fmt.Errorf("build the mutex security descriptor: %w", err)
+	}
+	sa := &windows.SecurityAttributes{SecurityDescriptor: sd}
+	sa.Length = uint32(unsafe.Sizeof(*sa))
+	return sa, nil
+}
 
 // Acquire takes the named mutex without waiting, or returns ErrLocked.
 //
@@ -20,14 +37,25 @@ func Acquire(name string) (*Lock, error) {
 	if err != nil {
 		return nil, err
 	}
+	sa, err := securityAttributes()
+	if err != nil {
+		return nil, err
+	}
 	release, done := make(chan struct{}), make(chan error, 1)
 	acquired := make(chan error, 1)
 	go func() {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 
-		h, err := windows.CreateMutex(nil, false, n)
+		h, err := windows.CreateMutex(sa, false, n)
 		if h == 0 {
+			// A mutex this process may not open was created by another
+			// account, such as SYSTEM in an older version, whose run
+			// holds it.
+			if err == windows.ERROR_ACCESS_DENIED {
+				acquired <- ErrLocked
+				return
+			}
 			acquired <- fmt.Errorf("create mutex %s: %w", name, err)
 			return
 		}
@@ -66,6 +94,11 @@ func Held(name string) (bool, error) {
 	h, err := windows.OpenMutex(windows.SYNCHRONIZE, false, n)
 	if err == windows.ERROR_FILE_NOT_FOUND {
 		return false, nil
+	}
+	// It exists, so a run holds it, even if its creator's rights keep
+	// this process out (see mutexSDDL).
+	if err == windows.ERROR_ACCESS_DENIED {
+		return true, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("open mutex %s: %w", name, err)

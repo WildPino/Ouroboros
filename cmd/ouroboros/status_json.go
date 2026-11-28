@@ -126,7 +126,7 @@ func statusJSON(r statusReport) statusOut {
 			LastSuccess:  timeOrNil(j.state.LastSuccess),
 			LastWarnings: j.warnings,
 			LastAttempt:  timeOrNil(j.state.LastAttempt),
-			Failed:       j.state.Failed(),
+			Failed:       j.failed(),
 			NextRun:      timeOrNil(j.next),
 			Due:          j.due,
 		}

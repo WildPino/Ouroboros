@@ -128,7 +128,8 @@ func TestStatusJSON(t *testing.T) {
 	state.Append(hist, state.Record{Time: now.Add(-2 * time.Hour), Kind: state.KindBackup, Job: "docs", OK: true})
 	state.Append(hist, state.Record{Time: now.Add(-time.Hour), Kind: state.KindBackup, Job: "docs", Error: "source missing"})
 	d.lockHeld = func() (bool, error) { return true, nil }
-	state.SaveProgress(filepath.Join(c.dir, state.ProgressFile), state.Progress{Phase: "backup", Job: "docs"})
+	// A run that started after the failed attempt, still planning.
+	state.SaveProgress(filepath.Join(c.dir, state.ProgressFile), state.Progress{Started: now.Add(-time.Minute), Phase: "plan", Job: "docs"})
 	c.opts.out = &jsonLines{w: c.out, command: "status"}
 
 	if err := runStatus(context.Background(), c.opts, statusOptions{}, d); err != nil {
@@ -161,6 +162,35 @@ func TestStatusJSON(t *testing.T) {
 	}
 	if len(s.Recent) != 2 || s.Recent[0].Error != "source missing" || s.Recent[1].Warnings != 2 {
 		t.Errorf("recent problems %+v", s.Recent)
+	}
+}
+
+// TestStatusJobRunning shows a job that the run in progress backs up as
+// running, not as failed: its attempt is recorded when it starts.
+func TestStatusJobRunning(t *testing.T) {
+	c, d, now := newStatusCase(t)
+	st := state.State{Jobs: map[string]state.JobState{"docs": {LastAttempt: now.Add(-time.Minute)}}}
+	if err := state.Save(filepath.Join(c.dir, state.StateFile), st); err != nil {
+		t.Fatal(err)
+	}
+	d.lockHeld = func() (bool, error) { return true, nil }
+	state.SaveProgress(filepath.Join(c.dir, state.ProgressFile), state.Progress{Started: now.Add(-2 * time.Minute), Phase: "backup", Job: "docs"})
+	if err := runStatus(context.Background(), c.opts, statusOptions{}, d); err != nil {
+		t.Fatalf("%v\n%s", err, c.errOut)
+	}
+	if out := c.out.String(); strings.Contains(out, "FAILED") || !strings.Contains(out, "running") {
+		t.Errorf("output:\n%s", out)
+	}
+	c.out.Reset()
+	c.opts.out = &jsonLines{w: c.out, command: "status"}
+	if err := runStatus(context.Background(), c.opts, statusOptions{}, d); err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Data statusOut `json:"data"`
+	}
+	if err := json.Unmarshal(c.out.Bytes(), &got); err != nil || got.Data.Jobs[0].Failed {
+		t.Errorf("%v %+v", err, got.Data.Jobs)
 	}
 }
 

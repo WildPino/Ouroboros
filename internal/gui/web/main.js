@@ -45,6 +45,10 @@ export function startMain(root, info) {
     }
   });
 
+  function successes(st) {
+    return (st.jobs || []).map((j) => `${j.name}=${j.last_success}`).join(",");
+  }
+
   async function refresh(withSnapshots) {
     if (s.loading && !withSnapshots) {
       return;
@@ -61,7 +65,9 @@ export function startMain(root, info) {
           }
         }
       }
-      const ended = s.wasRunning && !st.running;
+      // A backup that ended between two quick refreshes is seen only by
+      // its new last success; the version counts then need a full one.
+      const ended = (s.wasRunning && !st.running) || (s.status !== null && successes(s.status) !== successes(st));
       s.wasRunning = Boolean(st.running);
       s.status = st;
       s.error = "";
