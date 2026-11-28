@@ -224,10 +224,12 @@ while the scheduled task is also running.
 
 ### M8.7 — Jobs and settings
 
-- [ ] Add, edit and remove jobs; advanced settings page
-- [ ] Warning before overwriting a hand-edited configuration
-- [ ] Deleting a removed job's snapshots, if allowed in M8.0
-- [ ] Bridge calls `config.*` and `jobs.*`
+- [x] Add, edit and remove jobs; advanced settings page
+- [x] Warning before overwriting a hand-edited configuration
+- [x] Deleting a removed job's snapshots (allowed in M8.0), with a native
+      confirmation; native confirmation also for removing a job and for
+      settings that allow more deletions
+- [x] Bridge calls `config.*` and `jobs.*`
 
 Done when: every configuration change made in the window passes
 `config validate` and is used by the next run.

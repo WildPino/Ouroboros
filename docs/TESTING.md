@@ -303,3 +303,32 @@ previous section, with two release builds where the second is newer.
    that follows, changes nothing. "Uninstall" and "OK" remove Ouroboros;
    "Close" closes the window, and `%LOCALAPPDATA%\Ouroboros` of the signed-in
    user is gone, or holds only files that a restart frees.
+
+## Backups and settings by hand
+
+The tests of `internal/gui` cover the `config.*` and `jobs.*` calls on
+configuration files in temporary folders: the folder allowlist, the
+hand-edit warning, the native confirmations and the deletion of a removed
+backup's versions through a fake command line. On a machine set up as above:
+
+1. **Add a backup.** "+ Add backup", name `Test`, add a folder, the pattern
+   `*.tmp`, every 1 hour, "Save". `ouroboros config validate` passes and
+   `ouroboros status` lists `Test`; the next tick backs it up.
+2. **Edit.** "Edit" on `Test`: the name cannot be changed. Remove the
+   pattern, add another folder, "Save"; the configuration file shows the
+   change and the next backup of `Test` includes the new folder.
+3. **Hand-edited file.** Add a comment line to
+   `C:\ProgramData\Ouroboros\ouroboros.toml`, then save any change in the
+   window: the warning appears; "Cancel" leaves the file as it is, "Save
+   anyway" rewrites it without the comment.
+4. **Settings.** Change "Run backups at" to "Lowest" and save: no message
+   box. Change "Always keep free" to a higher value and save: Windows asks,
+   listing the change; "Cancel" leaves the file as it is.
+5. **Remove a backup.** "Remove this backup" on `Test`, "Remove", then "OK"
+   in the message box: `Test` is gone from the window and the file, and
+   "Versions of removed backups: 1" appears once its versions are read.
+6. **Delete its versions.** "Manage", "Delete..." on `Test`: the screen
+   lists the versions and the space; "Delete" stays disabled until `Test` is
+   typed exactly, Windows asks once more, and the progress shows until the
+   end. `ouroboros snapshots` no longer lists `Test`. Start a backup first
+   and try again: the screen says a backup is running.

@@ -271,6 +271,7 @@ nav.header h1 {
 .card-actions {
   display: flex;
   align-items: flex-end;
+  gap: 8px;
 }
 
 .card p {
@@ -337,4 +338,70 @@ nav.header h1 {
 
 .problems .when {
   min-width: 8.5em;
+}
+
+input,
+select {
+  font: inherit;
+  padding: 3px 6px;
+}
+
+button.danger {
+  color: var(--error);
+}
+
+.buttons .left {
+  margin-right: auto;
+}
+
+.notice {
+  border: 1px solid var(--warn);
+  border-radius: 4px;
+  padding: 8px 12px;
+  margin-top: 16px;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice .buttons {
+  margin-top: 8px;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 8px;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.list .path {
+  overflow-wrap: anywhere;
+}
+
+.list .name {
+  min-width: 10em;
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: 17em 12em 1fr;
+  gap: 6px 16px;
+  align-items: center;
+}
+
+.settings .span {
+  grid-column: 2 / 4;
+  margin: 0;
+}
+
+.ok-text {
+  color: var(--ok);
 }

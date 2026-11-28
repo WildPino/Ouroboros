@@ -53,6 +53,77 @@ export const text = Object.freeze({
     job_deletion: "Deleting a removed backup",
   },
 
+  addBackup: "+ Add backup",
+  edit: "Edit",
+  manage: "Manage",
+  removedCount: (n) => `Versions of removed backups: ${n}`,
+
+  addBackupTitle: "Add backup",
+  editBackupTitle: "Edit backup",
+  name: "Name:",
+  nameHint: "Letters, digits, '.', '_' and '-'. The name cannot be changed later.",
+  foldersTitle: "Folders",
+  skipTitle: "Skip files matching",
+  skipHint: "For example *.tmp skips files ending in .tmp, and node_modules skips every folder of that name.",
+  add: "Add",
+  patternListed: "This pattern is already in the list.",
+  backUpEvery: "Back up every:",
+  intervalName: (i) => {
+    const m = /^(\d+)([mhd])$/.exec(i);
+    if (!m) {
+      return i;
+    }
+    const n = Number(m[1]);
+    if (m[2] === "d" && n === 7) {
+      return "1 week";
+    }
+    const unit = { m: "minute", h: "hour", d: "day" }[m[2]];
+    return n === 1 ? `1 ${unit}` : `${n} ${unit}s`;
+  },
+  openFiles: "Back up files that are open in other programs (recommended)",
+  save: "Save",
+  saveAnyway: "Save anyway",
+  removeBackup: "Remove this backup",
+  removeBackupYes: "Remove",
+  removeQuestion: (name) => `Stop backing up ${name}? Its versions stay in the storage until space is needed or you delete them.`,
+
+  spaceTitle: "Space on the backup drive",
+  minFree: "Always keep free:",
+  maxRepoSize: "Largest size of backups:",
+  defaultValue: (v) => `default ${v}`,
+  defaultNoLimit: "default: no limit",
+  keepingTitle: "Keeping versions",
+  keepMin: "Keep at least, per backup:",
+  protectNewer: "Never delete versions newer than:",
+  performanceTitle: "Performance",
+  memory: "Memory use:",
+  memoryLow: "Low",
+  memoryAuto: "Automatic",
+  memoryHigh: "High",
+  priority: "Run backups at:",
+  priorityIdle: "Lowest",
+  priorityBelowNormal: "Low priority",
+  priorityNormal: "Normal",
+  runOnBattery: "Run missed backups when on battery",
+  restoreDefaults: "Restore defaults",
+  saved: "Saved. The next backup uses these settings.",
+
+  removedTitle: "Versions of removed backups",
+  removedLine: (n, date) => `${n} ${n === "1" ? "version" : "versions"}, last ${date}`,
+  removedHint: "When space is needed the oldest are deleted on their own; the newest of each stay until you delete them here.",
+  noRemoved: "None.",
+  deleteDots: "Delete...",
+  deleteTitle: (name) => `Delete the versions of "${name}"?`,
+  deleteWhat: (n, size) => `${n} ${n === "1" ? "version" : "versions"} will be deleted, about ${size} will be freed.`,
+  pinnedKept: (n) => (n === 1 ? "1 pinned version is kept." : `${n} pinned versions are kept.`),
+  cannotUndo: "This cannot be undone.",
+  typeName: "Type the name to confirm:",
+  delete: "Delete",
+  waitingConfirmation: "Waiting for your confirmation...",
+  deletingVersions: (done, total) => `Deleting versions: ${done} of ${total}`,
+  freeingSpace: "Freeing space. This can take a while.",
+  deleted: (n, size) => `${n} ${n === "1" ? "version was" : "versions were"} deleted, ${size} freed.`,
+
   program: "Program",
   versionLine: (v) => `Version ${v}`,
   uninstallButton: "Uninstall Ouroboros...",

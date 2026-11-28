@@ -190,7 +190,10 @@ Opened by "Add backup" or "Edit".
 - The "open files" box is the job's VSS setting.
 - "Remove this backup" asks: "Stop backing up Documents? Its versions stay
   in the storage until space is needed or you delete them." Then
-  `config.removeJob`.
+  `config.removeJob`, which asks once more in a native message box
+  (DESIGN.md §12.3). The only backup cannot be removed.
+- An interval written by hand that is not in the list, such as 2 hours, is
+  shown as an extra choice and can be kept.
 - When the configuration was edited by hand, the first save shows: "The
   configuration file was edited outside Ouroboros. Saving rewrites it and
   removes its comments." with "Save anyway" and "Cancel".
@@ -220,6 +223,7 @@ Opened by "Add backup" or "Edit".
 
 - `jobs.removed`, `jobs.deletePreview`, then `jobs.delete` with the typed
   name; "Delete" stays disabled until the name matches exactly.
+  Windows then asks in its own message box before anything is deleted.
 - During the deletion the dialog shows its progress and cannot be closed.
 
 ## 5. Settings
@@ -241,11 +245,11 @@ Opened by "Add backup" or "Edit".
 |                                                                  |
 | [ ] Run missed backups when on battery                           |
 |                                                                  |
+|                                    [Restore defaults] [Save]     |
+|                                                                  |
 | Program                                                          |
 |   Version 0.2.0                                                  |
 |   [Uninstall Ouroboros...]                                       |
-|                                                                  |
-|                                    [Restore defaults] [Save]     |
 +------------------------------------------------------------------+
 ```
 
@@ -255,6 +259,10 @@ Opened by "Add backup" or "Edit".
   hand-edit warning of 3 applies.
 - Priority choices: "Lowest", "Low priority", "Normal" (`idle`,
   `below_normal`, `normal`).
+- "Save" asks again in a native message box when the change lets the space
+  manager delete more versions (DESIGN.md §12.3), listing the changes.
+- Sizes are typed as `10%` or `50GB`, times as `24h` or `2d`, as in the
+  configuration file.
 
 ## 6. Restore
 

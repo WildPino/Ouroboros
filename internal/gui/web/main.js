@@ -4,6 +4,9 @@
 import { api, onEvent, BridgeError } from "./bridge.js";
 import { text } from "./strings.js";
 import { bar, el, formatBytes, formatCount, formatDate, formatWhen, show } from "./ui.js";
+import { showEditor } from "./editor.js";
+import { showRemoved } from "./removed.js";
+import { showSettings as drawSettings } from "./settings.js";
 
 // Quick refresh while the window is visible (DESIGN.md §12.8, question 8).
 const REFRESH_MS = 5000;
@@ -18,6 +21,8 @@ export function startMain(root, info) {
     // Snapshot counts come only from a full refresh; quick ones keep them.
     snapshots: null,
     jobSnapshots: {},
+    // Removed backups that still have versions, from a full refresh.
+    removed: [],
     error: "",
     message: "",
     busy: false,
@@ -62,6 +67,17 @@ export function startMain(root, info) {
       if (ended && !withSnapshots) {
         refresh(true);
       }
+      if (withSnapshots && st.snapshots) {
+        api.removedJobs().then(
+          (r) => {
+            s.removed = r.jobs;
+            render();
+          },
+          () => {
+            // The line stays as it was; the next full refresh tries again.
+          },
+        );
+      }
     } catch (e) {
       s.error = e.message;
     } finally {
@@ -91,7 +107,7 @@ export function startMain(root, info) {
     const tab = (id, label) =>
       el(
         "button",
-        { type: "button", class: "tab", "aria-current": s.view === id || (id === "backups" && s.view === "problems") ? "page" : null },
+        { type: "button", class: "tab", "aria-current": s.view === id || (id === "backups" && (s.view === "problems" || s.view === "removed")) ? "page" : null },
         label,
       );
     const backups = tab("backups", text.backups);
@@ -138,12 +154,22 @@ export function startMain(root, info) {
     if (st.running) {
       parts.push(el("p", { class: "muted" }, text.backupRunning));
     }
-    parts.push(el("h2", {}, text.backups));
+    const add = el("button", { type: "button", class: "small" }, text.addBackup);
+    add.addEventListener("click", () => edit(null));
+    parts.push(el("div", { class: "line section-head" }, el("h2", {}, text.backups), add));
     const jobs = st.jobs || [];
     if (jobs.length === 0) {
       parts.push(el("p", { class: "muted" }, text.noJobs));
     }
     parts.push(el("div", { class: "cards" }, ...jobs.map((j) => jobCard(st, j))));
+    if (s.removed.length > 0) {
+      const manage = el("button", { type: "button", class: "small" }, text.manage);
+      manage.addEventListener("click", () => {
+        s.view = "removed";
+        showRemoved(root, topBar, back);
+      });
+      parts.push(el("div", { class: "line" }, el("span", { class: "muted" }, text.removedCount(s.removed.length)), manage));
+    }
     parts.push(...driveSection(st));
     parts.push(...problemsSection(st));
     show(root, ...parts);
@@ -214,8 +240,42 @@ export function startMain(root, info) {
       "section",
       { class: "card" },
       el("div", {}, head, info, r.detail ? el("p", { class: r.kind === "failed" ? "error" : "warning-text" }, r.detail) : null),
-      el("div", { class: "card-actions" }, now),
+      el("div", { class: "card-actions" }, now, editButton(j.name)),
     );
+  }
+
+  function editButton(name) {
+    const b = el("button", { type: "button" }, text.edit);
+    b.addEventListener("click", () => edit(name));
+    return b;
+  }
+
+  // back returns to the backups and reads everything again, since the
+  // screen left may have changed the configuration or the storage.
+  function back() {
+    s.view = "backups";
+    showBackups();
+    refresh(true);
+  }
+
+  // edit opens the editor on the job named name, or on a new one.
+  async function edit(name) {
+    s.view = "editor";
+    show(root, el("p", { class: "muted" }, text.loading));
+    let cfg;
+    try {
+      cfg = await api.config();
+    } catch (e) {
+      s.message = e.message;
+      back();
+      return;
+    }
+    const job = name === null ? null : cfg.jobs.find((j) => j.name === name);
+    if (name !== null && !job) {
+      back();
+      return;
+    }
+    showEditor(root, cfg, job, { done: back, back: () => { s.view = "backups"; showBackups(); } });
   }
 
   function nextLine(st, j) {
@@ -280,18 +340,15 @@ export function startMain(root, info) {
     show(root, topBar(), el("h2", {}, text.recentProblems), problemList(recent), el("div", { class: "buttons" }, back));
   }
 
-  // 5. Settings: only the program for now; the other settings come with
-  // the configuration calls.
+  // 5. Settings, with the program at the end.
   function showSettings() {
     s.view = "settings";
-    const uninstall = el("button", { type: "button" }, text.uninstallButton);
-    uninstall.addEventListener("click", () => showUninstall(root, s.status, { back: showSettings }));
-    show(root, 
-      topBar(),
-      el("h2", {}, text.program),
-      el("p", {}, text.versionLine(display(s.info.version))),
-      el("div", {}, uninstall),
-    );
+    const program = () => {
+      const uninstall = el("button", { type: "button" }, text.uninstallButton);
+      uninstall.addEventListener("click", () => showUninstall(root, s.status, { back: showSettings }));
+      return [el("h2", {}, text.program), el("p", {}, text.versionLine(display(s.info.version))), el("div", {}, uninstall)];
+    };
+    drawSettings(root, topBar, program);
   }
 
   showBackups();
