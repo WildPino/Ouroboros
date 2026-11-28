@@ -325,7 +325,8 @@ backup's versions through a fake command line. On a machine set up as above:
    listing the change; "Cancel" leaves the file as it is.
 5. **Remove a backup.** "Remove this backup" on `Test`, "Remove", then "OK"
    in the message box: `Test` is gone from the window and the file, and
-   "Versions of removed backups: 1" appears once its versions are read.
+   "1 removed backup still has N versions." appears once its versions are
+   read, N being the versions `ouroboros snapshots --job Test` lists.
 6. **Delete its versions.** "Manage", "Delete..." on `Test`: the screen
    lists the versions and the space; "Delete" stays disabled until `Test` is
    typed exactly, Windows asks once more, and the progress shows until the

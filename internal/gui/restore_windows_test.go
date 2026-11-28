@@ -75,6 +75,13 @@ func TestRestoreToChosenFolder(t *testing.T) {
 	if want := "restore --json aaaa1111 --target " + chosen + ` --include C:\docs\a.txt`; r.cli.calls[0] != want {
 		t.Errorf("call %q, want %q", r.cli.calls[0], want)
 	}
+
+	// A folder that is not empty is refused in the window's words.
+	os.WriteFile(filepath.Join(chosen, "x.txt"), []byte("x"), 0o644)
+	res := r.send(t, "restore.run", args)
+	if res.Error == nil || res.Error.Code != CodeValidation || strings.Contains(res.Error.Message, "--") || len(r.cli.calls) != 1 {
+		t.Errorf("folder not empty: %+v, calls %q", res.Error, r.cli.calls)
+	}
 }
 
 func TestRestoreOverOriginalNeedsNativeConfirmation(t *testing.T) {

@@ -33,12 +33,6 @@ function crumbs(folder) {
   return out;
 }
 
-function today() {
-  const d = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 // showRestore starts at the choice of a version. jobs are the names to
 // restore from; done returns to the main window.
 export function showRestore(root, top, jobs, done) {
@@ -166,6 +160,7 @@ export function showRestore(root, top, jobs, done) {
   }
 
   function toggle(entry, on) {
+    s.error = "";
     if (on) {
       for (const p of [...s.selected.keys()]) {
         if (isWithin(p, entry.path)) {
@@ -194,7 +189,10 @@ export function showRestore(root, top, jobs, done) {
 
   function renderFiles() {
     const other = el("button", { type: "button", class: "small", disabled: s.busy }, text.otherVersion);
-    other.addEventListener("click", renderVersions);
+    other.addEventListener("click", () => {
+      s.error = "";
+      renderVersions();
+    });
     const path = el("nav", { class: "crumbs" });
     const all = el("button", { type: "button", class: "link" }, text.allDrives);
     all.addEventListener("click", () => browse(""));
@@ -244,15 +242,18 @@ export function showRestore(root, top, jobs, done) {
     newBox.addEventListener("change", () => {
       s.mode = "new";
       s.confirming = false;
+      s.error = "";
       renderFiles();
     });
     const origBox = el("input", { type: "radio", name: "mode", id: "mode-original", checked: s.mode === "original", disabled: s.busy });
     origBox.addEventListener("change", () => {
       s.mode = "original";
+      s.error = "";
       renderFiles();
     });
     const change = el("button", { type: "button", class: "small", disabled: s.busy || s.mode !== "new" }, text.change);
     change.addEventListener("click", async () => {
+      s.error = "";
       try {
         const r = await api.pickFolder(s.target);
         if (r.path) {
@@ -300,7 +301,7 @@ export function showRestore(root, top, jobs, done) {
         "div",
         { class: "targets" },
         el("span", {}, text.restoreTo),
-        el("div", {}, newBox, " ", el("label", { for: "mode-new" }, s.target ? text.toFolder(s.target) : text.toNewFolder(today())), " ", change),
+        el("div", {}, newBox, " ", el("label", { for: "mode-new" }, s.target ? text.toFolder(s.target) : text.toNewFolder()), " ", change),
         el("span", {}),
         el("div", {}, origBox, " ", el("label", { for: "mode-original" }, text.toOriginal)),
       ),

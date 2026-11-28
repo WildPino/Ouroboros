@@ -590,6 +590,11 @@ func (b *Bridge) jobsDelete(ctx context.Context, raw json.RawMessage) (any, erro
 		return nil, &Error{Code: CodeFailed, Message: "A deletion is already running."}
 	}
 	defer b.deleting.Store(false)
+	// forget-job would refuse during a run anyway; saying so before the
+	// native question spares a confirmation that leads nowhere.
+	if b.runInProgress(ctx) {
+		return nil, &Error{Code: CodeLocked, Message: "A backup is running."}
+	}
 	q := fmt.Sprintf("Delete the versions of %s?\n\nPinned versions are kept. This cannot be undone.", a.Name)
 	if !b.confirm(ctx, q) {
 		return nil, &Error{Code: CodeCancelled, Message: "Nothing was deleted."}
@@ -616,4 +621,17 @@ func (b *Bridge) jobsDelete(ctx context.Context, raw json.RawMessage) (any, erro
 		PinnedKept int    `json:"pinnedKept"`
 		FreedBytes uint64 `json:"freedBytes"`
 	}{r.Forgotten, r.PinnedKept, r.Freed}, nil
+}
+
+// runInProgress reports whether the quick status says that a run holds the
+// lock. When it cannot tell, it says no and the command decides.
+func (b *Bridge) runInProgress(ctx context.Context) bool {
+	out, err := b.deps.CLI.Run(ctx, []string{"status", "--json", "--no-snapshots"}, nil, nil)
+	if err != nil {
+		return false
+	}
+	var st struct {
+		Running *bool `json:"running"`
+	}
+	return json.Unmarshal(out, &st) == nil && st.Running != nil && *st.Running
 }

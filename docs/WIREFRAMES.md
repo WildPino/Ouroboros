@@ -153,7 +153,7 @@ changes nothing on the machine.
   "Not yet run", "Running".
 - "Show all" lists the last 50 warnings and errors from the history.
 - If removed jobs still have versions in the storage, a line under the job
-  list reads "Versions of removed backups: 2 [Manage]" (4).
+  list reads "2 removed backups still have 41 versions. [Manage]" (4).
 
 ## 3. Backup editor
 
@@ -299,7 +299,8 @@ Opened by "Add backup" or "Edit".
 |                                                                  |
 | 1 folder and 1 file selected                                     |
 |                                                                  |
-| Restore to:  (o) A new folder: [ Desktop\Restored 2026-11-25 ]   |
+| Restore to:  (o) A new folder on the desktop, named after today's |
+|                  date                              [Change...]   |
 |              ( ) The original place, replacing current files     |
 |                                                    [Restore]     |
 +------------------------------------------------------------------+

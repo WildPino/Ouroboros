@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"sync"
 	"time"
@@ -83,6 +84,11 @@ func (b *Bridge) restoreRun(ctx context.Context, raw json.RawMessage) (any, erro
 		if !isWindowsPath(a.Target) || !b.setup.wasOffered(a.Target) {
 			return nil, &Error{Code: CodeValidation, Message: "Choose the folder with \"Change...\".",
 				Fields: map[string]string{"target": a.Target + " was not chosen in this window."}}
+		}
+		// The command line would refuse it too, but naming its option.
+		if entries, err := os.ReadDir(a.Target); err == nil && len(entries) > 0 {
+			return nil, &Error{Code: CodeValidation, Message: a.Target + " is not empty. Choose an empty folder; the folder picker can make a new one.",
+				Fields: map[string]string{"target": "not empty"}}
 		}
 		target = a.Target
 		cmd = append(cmd, "--target", target)

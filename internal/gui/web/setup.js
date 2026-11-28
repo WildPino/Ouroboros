@@ -120,7 +120,12 @@ export function startSetup(root, finished) {
       }
     });
     const next = el("button", { type: "button", class: "primary", disabled: !s.drive }, text.next);
-    next.addEventListener("click", () => showWhat());
+    next.addEventListener("click", () => {
+      // The folders are checked again against the backup folder chosen
+      // now; a problem found with the previous one no longer applies.
+      delete s.errors.sources;
+      showWhat();
+    });
     page(1, text.whereTitle, text.whereHint, [
       list,
       el("div", { class: "folder" },

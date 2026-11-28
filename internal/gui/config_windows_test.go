@@ -393,6 +393,13 @@ func TestJobsDelete(t *testing.T) {
 		t.Fatal("deleted without confirmation")
 	}
 
+	// During a backup it says so before asking.
+	c.cli.results["status --json --no-snapshots"] = `{"running": true}`
+	if r := c.send(t, "jobs.delete", map[string]any{"name": "old-photos", "confirm": "old-photos"}); r.Error == nil || r.Error.Code != CodeLocked || len(c.asked) != 1 {
+		t.Errorf("during a backup: %+v, asked %d times", r.Error, len(c.asked))
+	}
+	c.cli.results["status --json --no-snapshots"] = `{"running": false}`
+
 	c.confirm = true
 	c.cli.results[del] = `{"job": "old-photos", "forgotten": 2, "pinned_kept": 1, "freed_bytes": 250}`
 	c.cli.emits = map[string][]string{del: {`{"phase":"forget","forgotten":0,"total":2}`, `{"phase":"prune","forgotten":2,"total":2}`}}

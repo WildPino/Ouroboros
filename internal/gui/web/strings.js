@@ -56,7 +56,8 @@ export const text = Object.freeze({
   addBackup: "+ Add backup",
   edit: "Edit",
   manage: "Manage",
-  removedCount: (n) => `Versions of removed backups: ${n}`,
+  removedCount: (backups, versions) =>
+    `${backups === 1 ? "1 removed backup still has" : `${backups} removed backups still have`} ${versions} ${versions === "1" ? "version" : "versions"}.`,
 
   addBackupTitle: "Add backup",
   editBackupTitle: "Edit backup",
@@ -122,7 +123,7 @@ export const text = Object.freeze({
   waitingConfirmation: "Waiting for your confirmation...",
   deletingVersions: (done, total) => `Deleting versions: ${done} of ${total}`,
   freeingSpace: "Freeing space. This can take a while.",
-  deleted: (n, size) => `${n} ${n === "1" ? "version was" : "versions were"} deleted, ${size} freed.`,
+  deleted: (n, size) => `${n} ${n === "1" ? "version was" : "versions were"} deleted. The backup drive now has ${size} more free space.`,
 
   program: "Program",
   versionLine: (v) => `Version ${v}`,
@@ -214,7 +215,7 @@ export const text = Object.freeze({
     return files === 0 ? `${f} selected` : `${f} and ${n} selected`;
   },
   restoreTo: "Restore to:",
-  toNewFolder: (day) => `A new folder: Desktop\\Restored ${day}`,
+  toNewFolder: () => "A new folder on the desktop, named after today's date",
   toFolder: (path) => `A new folder: ${path}`,
   toOriginal: "The original place, replacing current files",
   restore: "Restore",
@@ -224,9 +225,9 @@ export const text = Object.freeze({
   preparing: "Preparing...",
   stop: "Stop",
   restoreTitle: "Restore",
-  restoredTo: (n, target) => `${n} files restored to ${target}`,
-  restoredOriginal: (n) => `${n} files put back in their original place.`,
-  restoreStopped: (n) => `The restore was stopped after ${n} files; the files restored so far stay.`,
+  restoredTo: (n, target) => `${n} files and folders restored to ${target}`,
+  restoredOriginal: (n) => `${n} files and folders put back in their original place.`,
+  restoreStopped: (n) => `The restore was stopped after about ${n} files; the files restored so far stay.`,
   nothingMatched: "None of the chosen files is in this version.",
   openFolder: "Open folder",
   finish: "Done",

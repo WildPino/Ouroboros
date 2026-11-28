@@ -177,7 +177,7 @@ export function startMain(root, info) {
         s.view = "removed";
         showRemoved(root, topBar, back);
       });
-      parts.push(el("div", { class: "line" }, el("span", { class: "muted" }, text.removedCount(s.removed.length)), manage));
+      parts.push(el("div", { class: "line" }, el("span", { class: "muted" }, text.removedCount(s.removed.length, formatCount(s.removed.reduce((n, r) => n + r.versions, 0)))), manage));
     }
     parts.push(...driveSection(st));
     parts.push(...problemsSection(st));
