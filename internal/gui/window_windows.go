@@ -47,6 +47,8 @@ type Options struct {
 	// App is what updating and uninstalling work with; the window adds the
 	// native confirmation.
 	App AppDeps
+	// Config is what the configuration screens work with.
+	Config ConfigDeps
 	// Refused, if set, is told about every navigation, request, message,
 	// popup, download or permission the window refused.
 	Refused func(what, uri string)
@@ -157,6 +159,7 @@ func Run(opts Options) error {
 		Suggested: SuggestedFolders,
 		Setup:     opts.Setup,
 		App:       app,
+		Config:    opts.Config,
 	})
 	c.MessageCallback = func(message string) {
 		go func() {

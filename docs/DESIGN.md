@@ -494,9 +494,16 @@ scheduled task runs as SYSTEM.
 Calls that remove what cannot be recovered (`app.uninstall`, and later
 `jobs.delete` and a restore over the original files) also ask in a native
 message box of the elevated window, which programs without elevation cannot
-answer, after the page's own confirmation. `app.update` installs only the
-program file the user started with administrator rights, and only when it is
-newer than the installed one, as the first setup does.
+answer, after the page's own confirmation. So do the configuration changes
+that stop backups or let the space manager delete more versions:
+`config.removeJob`, and `config.saveSettings` when it raises the space kept
+free, sets or lowers the largest size of the backups, lowers the versions
+kept per backup or shortens the protection of recent versions. Changes to a
+job's folders, exclusions, interval and shadow copies need no such
+confirmation: they delete no version, the main window shows them, and a job
+keeps at least one folder. `app.update` installs only the program file the
+user started with administrator rights, and only when it is newer than the
+installed one, as the first setup does.
 
 Because the window runs elevated, "the user who opened the program" (§12.1)
 is taken from the Explorer process of the session, not from the elevated
@@ -799,7 +806,15 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
      folders, `<drive>:\Ouroboros` of a listed drive) or that the user chose
      in this window's folder picker. The picker belongs to the elevated
      process, which programs without elevation cannot drive, so a folder it
-     returned was chosen by the user.
+     returned was chosen by the user. `config.saveJob` also accepts the
+     folders the job already has in the configuration, even when they are
+     missing at the moment, as on a disconnected drive.
+   - Configuration calls never change the repository path, `restic_path`,
+     the timeouts, logging, integrity checks or the tuning factors; a job's
+     `exclude_file` is kept as it is. A file that differs from what
+     Ouroboros would write is rewritten only when the call says the user
+     agreed (`overwriteHandEdited`); otherwise the call fails with
+     `hand_edited` and the window shows the warning of WIREFRAMES §3.
    - `setup.run` runs only while the first setup is needed: no
      configuration, or one that Ouroboros wrote, with no stored password,
      as a setup that stopped before creating the repository leaves it. Once
@@ -822,13 +837,13 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
    | `status.get` | `withSnapshots` | as `status --json` | `status --json` |
    | `job.backupNow` | job name | started, or `locked` | `run --job NAME --force`, detached |
    | `task.pause`, `task.resume` | none | done | `pause`, `resume` |
-   | `config.get` | none | settings, jobs, `handEdited` | in process |
-   | `config.saveJob` | job (new or changed) | saved, or field errors | in process |
-   | `config.removeJob` | job name | saved | in process |
-   | `config.saveSettings` | advanced settings | saved, or field errors | in process |
-   | `jobs.removed` | none | tags not in the configuration, snapshot count | `snapshots --json` |
-   | `jobs.deletePreview` | removed job name | snapshots to go, space back | `forget-job NAME --dry-run --json` |
-   | `jobs.delete` | removed job name, typed confirmation | done; events `delete` | `forget-job NAME --confirm NAME --json` |
+   | `config.get` | none | settings and their defaults, jobs, repository path, `handEdited` | in process |
+   | `config.saveJob` | job (new or changed), `isNew`, `overwriteHandEdited` | saved, or field errors | in process |
+   | `config.removeJob` | job name, `overwriteHandEdited` | saved, or `cancelled` without the native confirmation | in process |
+   | `config.saveSettings` | the settings of WIREFRAMES §5, `overwriteHandEdited` | saved, field errors, or `cancelled` without the native confirmation | in process |
+   | `jobs.removed` | none | tags not in the configuration, snapshot count, newest time | `snapshots --json` |
+   | `jobs.deletePreview` | removed job name | snapshots to go, pinned kept, space back | `forget-job NAME --dry-run --json` |
+   | `jobs.delete` | removed job name, typed confirmation | done; events `delete`; `cancelled` without the native confirmation | `forget-job NAME --confirm NAME --json` |
    | `snapshots.list` | job name | id, time, size, pinned | `snapshots --job NAME --json` |
    | `snapshots.ls` | snapshot id, folder | entries: name, type, size, time | `ls ID PATH --json` |
    | `restore.run` | snapshot id, paths, target, `overOriginal` | files restored; events `restore` | `restore ... --json` |
@@ -838,7 +853,7 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
    Errors are `{code, message}` with `code` one of `invalid_argument`,
    `locked` (another process holds the run lock), `not_installed`,
    `wrong_password`, `repository_unavailable`, `validation` (with field
-   errors), `cancelled`, `failed`. `message` is the command line's English
+   errors), `hand_edited`, `cancelled`, `failed`. `message` is the command line's English
    text. Names not in the table do not exist on the page.
 8. Progress and concurrency. Settled:
    - `run` writes `progress.json` next to `state.json` while it works (job,

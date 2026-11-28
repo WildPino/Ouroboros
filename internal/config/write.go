@@ -163,6 +163,10 @@ func boolean(b bool) string { return strconv.FormatBool(b) }
 
 // duration writes whole days as "7d" and otherwise drops zero units:
 // "15m" rather than "15m0s".
+// FormatDuration writes d as the configuration file does: "7d", "6h",
+// "1h30m".
+func FormatDuration(d Duration) string { return duration(d) }
+
 func duration(d Duration) string {
 	td := time.Duration(d)
 	if td > 0 && td%day == 0 {

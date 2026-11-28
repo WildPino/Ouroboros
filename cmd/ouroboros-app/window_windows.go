@@ -15,6 +15,7 @@ import (
 
 	"github.com/WildPino/ouroboros/internal/gui"
 	"github.com/WildPino/ouroboros/internal/lock"
+	platformwin "github.com/WildPino/ouroboros/internal/platform/windows"
 	"github.com/WildPino/ouroboros/internal/setup"
 )
 
@@ -80,6 +81,13 @@ func runWindow(self string, selfErr error, uninstall bool) (int, error) {
 				return in.WriteFirstConfig(repository, sources)
 			},
 			ConfigPath: tgt.ConfigPath(),
+		},
+		Config: gui.ConfigDeps{
+			Path: tgt.ConfigPath(),
+			PartitionSize: func(path string) (uint64, error) {
+				total, _, err := platformwin.DiskUsage(path)
+				return total, err
+			},
 		},
 		App: gui.AppDeps{
 			Update: func(ctx context.Context) (gui.ChangeResult, error) {

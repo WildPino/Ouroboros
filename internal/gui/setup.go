@@ -303,7 +303,7 @@ func (b *Bridge) checkSetup(a setupArgs) error {
 	if msg := b.checkRepository(a.Repository); msg != "" {
 		fields["repository"] = msg
 	}
-	if msg := b.checkSources(a.Repository, a.Sources); msg != "" {
+	if msg := b.checkFolders(a.Repository, a.Sources, nil); msg != "" {
 		fields["sources"] = msg
 	}
 	if msg := checkPassword(a.Password); msg != "" {
@@ -353,7 +353,11 @@ func isDir(p string) bool {
 	return err == nil && fi.IsDir()
 }
 
-func (b *Bridge) checkSources(repo string, sources []string) string {
+// checkFolders checks the folders to back up against the repository and the
+// allowlist of docs/DESIGN.md §12.8 question 7. known, if set, accepts
+// folders the job already has, which need not exist at the moment.
+func (b *Bridge) checkFolders(repo string, sources []string, known func(string) bool) string {
+	kept := func(p string) bool { return known != nil && known(p) }
 	if len(sources) == 0 {
 		return "Choose at least one folder to back up."
 	}
@@ -364,9 +368,9 @@ func (b *Bridge) checkSources(repo string, sources []string) string {
 		switch {
 		case !isWindowsPath(p):
 			return "Every folder must be a full path such as C:\\Users\\name\\Documents."
-		case !b.setup.wasOffered(p):
+		case !kept(p) && !b.setup.wasOffered(p):
 			return p + " was not chosen in this window. Add it with \"Add a folder\"."
-		case !isDir(p):
+		case !kept(p) && !isDir(p):
 			return p + " is not a folder that exists."
 		case slices.ContainsFunc(sources[:i], func(q string) bool { return folderKey(q) == folderKey(p) }):
 			return p + " is listed twice."

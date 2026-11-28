@@ -41,6 +41,13 @@ func (b *Bridge) table() map[string]handler {
 		"task.resume":            b.pauseResume("resume"),
 		"snapshots.list":         b.snapshotsList,
 		"snapshots.ls":           b.snapshotsLs,
+		"config.get":             b.configGet,
+		"config.saveJob":         b.configSaveJob,
+		"config.removeJob":       b.configRemoveJob,
+		"config.saveSettings":    b.configSaveSettings,
+		"jobs.removed":           b.jobsRemoved,
+		"jobs.deletePreview":     b.jobsDeletePreview,
+		"jobs.delete":            b.jobsDelete,
 	}
 }
 

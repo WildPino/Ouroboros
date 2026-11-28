@@ -73,4 +73,16 @@ export const api = Object.freeze({
   resume: () => call("task.resume"),
   snapshots: (job) => call("snapshots.list", { job }),
   listFolder: (snapshot, folder) => call("snapshots.ls", { snapshot, folder: folder || "" }),
+  config: () => call("config.get"),
+  // Calls that rewrite the file fail with "hand_edited" until the user
+  // agreed to overwrite a file edited outside Ouroboros.
+  saveJob: (job, isNew, overwriteHandEdited) => call("config.saveJob", { job, isNew, overwriteHandEdited }),
+  // Go asks for confirmation in a native dialog before removing a job or
+  // saving settings that allow more deletions.
+  removeJob: (name, overwriteHandEdited) => call("config.removeJob", { name, overwriteHandEdited }),
+  saveSettings: (settings, overwriteHandEdited) => call("config.saveSettings", { settings, overwriteHandEdited }),
+  removedJobs: () => call("jobs.removed"),
+  deletePreview: (name) => call("jobs.deletePreview", { name }),
+  // Go asks for confirmation in a native dialog before deleting.
+  deleteJob: (name, confirm) => call("jobs.delete", { name, confirm }),
 });

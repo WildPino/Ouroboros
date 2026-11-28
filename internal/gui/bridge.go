@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sync"
+	"sync/atomic"
 )
 
 // Error codes of the bridge contract.
@@ -70,6 +72,11 @@ type Bridge struct {
 	deps  Deps
 	calls map[string]handler
 	setup setupState
+	// configMu serialises the window's reads and writes of the
+	// configuration file.
+	configMu sync.Mutex
+	// deleting is set while jobs.delete runs.
+	deleting atomic.Bool
 }
 
 // Deps is what the bridge works with. Tests replace all of it.
@@ -91,6 +98,8 @@ type Deps struct {
 	Setup SetupDeps
 	// App is what updating and uninstalling work with.
 	App AppDeps
+	// Config is what the configuration calls work with.
+	Config ConfigDeps
 }
 
 // NewBridge returns a bridge with the calls of the contract.
