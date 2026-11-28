@@ -282,9 +282,13 @@ func runCheck(ctx context.Context, opts *options, d repoDeps, readData float64) 
 	}
 	statePath := filepath.Join(dir, state.StateFile)
 	if st, err := state.Load(statePath); err == nil {
-		st.LastCheck = start
-		if readData > 0 {
-			st.LastReadDataCheck = start
+		if checkErr != nil {
+			st.CheckFailed = start
+		} else {
+			st.LastCheck, st.CheckFailed = start, time.Time{}
+			if readData > 0 {
+				st.LastReadDataCheck = start
+			}
 		}
 		if err := state.Save(statePath, st); err != nil {
 			fmt.Fprintf(opts.stderr, "warning: cannot save the state: %v\n", err)

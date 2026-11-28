@@ -86,7 +86,8 @@ Without administrator rights the snapshot fields are also `null` and
   "task": {"installed": true, "paused": false, "tick": "15m"},
   "running": false,
   "progress": null,
-  "maintenance": {"last_prune": "2026-04-29T10:00:00Z", "last_check": null, "last_read_data_check": null},
+  "maintenance": {"last_prune": "2026-04-29T10:00:00Z", "last_check": null, "last_read_data_check": null,
+                  "prune_failed": null, "check_failed": "2026-05-02T09:15:00Z"},
   "jobs": [
     {
       "name": "docs",
@@ -119,7 +120,8 @@ The example shows the `data` field of the result line.
 | `task.paused` | automatic backups are paused with `pause`; `null` as above |
 | `running` | whether a run holds the lock now; `null` if unknown |
 | `progress` | while `running`, what the run is doing (see `run` below); otherwise `null` |
-| `jobs[].failed` | the last attempt came after the last success; `last_error` is then set |
+| `maintenance` | the last successful prune and checks; `prune_failed` and `check_failed` are the time of a failure since then, retried after `retry_after`, or `null` |
+| `jobs[].failed` | the last attempt came after the last success and the run in progress is not backing up this job; `last_error` is then set |
 | `jobs[].due` | the job runs at the next tick |
 | `jobs[].paths` | the folders the job backs up, from the configuration |
 | `jobs[].predicted_growth_bytes` | `null` before the first backup |

@@ -483,24 +483,56 @@ func TestRunMaintenance(t *testing.T) {
 	f.run(Options{})
 	f.wantCalls("prune 5%", "check ")
 
-	// A failing check is reported once, not repeated on every tick.
+	// A failing check is not repeated on every tick, but retried after
+	// retry_after (30m), and its success time is not moved.
 	f.w.checkErr = errors.New("pack damaged")
-	f.w.clock.now = t0.Add(30 * 24 * time.Hour)
+	failedAt := t0.Add(30 * 24 * time.Hour)
+	f.w.clock.now = failedAt
 	res = f.run(Options{})
 	f.wantCalls("prune 5%", "check 5%")
 	if !res.Failed() {
 		t.Fatal("check failure not reported")
 	}
-	f.w.clock.now = f.w.clock.now.Add(15 * time.Minute)
+	if st := f.state(); !st.CheckFailed.Equal(failedAt) || !st.LastCheck.Equal(t0.Add(7*24*time.Hour)) || !st.LastReadDataCheck.Equal(t0) {
+		t.Fatalf("state after a failed check %+v", st)
+	}
+	f.w.clock.now = failedAt.Add(15 * time.Minute)
 	f.run(Options{})
 	f.wantCalls()
+	f.w.checkErr = nil
+	f.w.clock.now = failedAt.Add(30 * time.Minute)
+	f.run(Options{})
+	f.wantCalls("check 5%")
+	if st := f.state(); !st.CheckFailed.IsZero() || !st.LastCheck.Equal(f.w.clock.now) || !st.LastReadDataCheck.Equal(f.w.clock.now) {
+		t.Fatalf("state after the retry %+v", st)
+	}
 
 	kinds := []string{}
 	for _, r := range f.history() {
 		kinds = append(kinds, r.Kind)
 	}
-	if want := []string{"prune", "check", "prune", "check", "prune", "check"}; !slices.Equal(kinds, want) {
+	if want := []string{"prune", "check", "prune", "check", "prune", "check", "check"}; !slices.Equal(kinds, want) {
 		t.Fatalf("history kinds %v", kinds)
+	}
+}
+
+// TestRunPruneRetry retries a failed routine prune after retry_after and
+// keeps the time of the last successful one.
+func TestRunPruneRetry(t *testing.T) {
+	f := newFixture(t)
+	f.runner.Config.Jobs = nil
+	f.w.pruneErr = errors.New("repository is locked")
+	f.run(Options{})
+	f.wantCalls("prune 5%", "check 5%")
+	if st := f.state(); !st.LastPrune.IsZero() || !st.PruneFailed.Equal(t0) {
+		t.Fatalf("state %+v", st)
+	}
+	f.w.pruneErr = nil
+	f.w.clock.now = t0.Add(30 * time.Minute)
+	f.run(Options{})
+	f.wantCalls("prune 5%")
+	if st := f.state(); !st.LastPrune.Equal(f.w.clock.now) || !st.PruneFailed.IsZero() {
+		t.Fatalf("state %+v", st)
 	}
 }
 

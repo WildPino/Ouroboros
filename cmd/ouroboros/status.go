@@ -269,8 +269,15 @@ func writeStatus(w io.Writer, r statusReport, now time.Time) {
 	if r.running {
 		fmt.Fprintln(w, "Run:             in progress")
 	}
-	fmt.Fprintf(w, "Maintenance:     last prune %s, last check %s, last read-data check %s\n",
-		formatTime(r.st.LastPrune), formatTime(r.st.LastCheck), formatTime(r.st.LastReadDataCheck))
+	failed := func(last, failed time.Time) string {
+		if failed.After(last) {
+			return " (failed " + formatTime(failed) + ")"
+		}
+		return ""
+	}
+	fmt.Fprintf(w, "Maintenance:     last prune %s%s, last check %s%s, last read-data check %s\n",
+		formatTime(r.st.LastPrune), failed(r.st.LastPrune, r.st.PruneFailed),
+		formatTime(r.st.LastCheck), failed(r.st.LastCheck, r.st.CheckFailed), formatTime(r.st.LastReadDataCheck))
 
 	fmt.Fprintln(w)
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)

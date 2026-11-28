@@ -447,25 +447,29 @@ func (r *Runner) predict(ctx context.Context, job backend.Job, history []state.R
 }
 
 // maintenance runs the routine prune and the integrity checks when due
-// (DESIGN.md §3.6, §8). Their timestamps record the attempt, not the
-// success: a failing check is reported, not repeated on every tick.
+// (DESIGN.md §3.6, §8). A failure is retried after retry_after, like a
+// failed job, so it is reported at that pace and not on every tick.
 func (r *Runner) maintenance(ctx context.Context, st *state.State, res *Result) error {
 	now := r.Clock.Now()
+	retry := r.Config.Schedule.RetryAfter.Std()
 	changed := false
-	if MaintenanceDue(st.LastPrune, r.Config.Space.PruneInterval.Std(), now) {
+	if MaintenanceRetryDue(st.LastPrune, st.PruneFailed, r.Config.Space.PruneInterval.Std(), retry, now) {
 		r.report(Progress{Phase: PhasePrune})
 		rep, err := r.Space.RoutinePrune(ctx, RoutineMaxUnused)
 		if err != nil {
 			res.Errors = append(res.Errors, fmt.Errorf("routine prune: %w", err))
 			r.log().Error("routine prune failed", "err", err)
+			st.PruneFailed = now
+		} else {
+			st.LastPrune, st.PruneFailed = now, time.Time{}
 		}
 		r.appendRecord(state.Record{Kind: state.KindPrune, Freed: rep.Freed()}, now, err)
-		st.LastPrune, changed = now, true
+		changed = true
 	}
 
 	ic := r.Config.Integrity
-	readData := MaintenanceDue(st.LastReadDataCheck, ic.CheckReadDataInterval.Std(), now)
-	if ctx.Err() == nil && (readData || MaintenanceDue(st.LastCheck, ic.CheckInterval.Std(), now)) {
+	readData := MaintenanceRetryDue(st.LastReadDataCheck, st.CheckFailed, ic.CheckReadDataInterval.Std(), retry, now)
+	if ctx.Err() == nil && (readData || MaintenanceRetryDue(st.LastCheck, st.CheckFailed, ic.CheckInterval.Std(), retry, now)) {
 		r.report(Progress{Phase: PhaseCheck})
 		start := r.Clock.Now()
 		var opts backend.CheckOptions
@@ -478,9 +482,14 @@ func (r *Runner) maintenance(ctx context.Context, st *state.State, res *Result) 
 			r.log().Error("repository check failed", "err", err)
 		}
 		r.appendRecord(state.Record{Kind: state.KindCheck, ReadData: opts.ReadDataSubset}, start, err)
-		st.LastCheck, changed = now, true
-		if readData {
-			st.LastReadDataCheck = now
+		changed = true
+		if err != nil {
+			st.CheckFailed = now
+		} else {
+			st.LastCheck, st.CheckFailed = now, time.Time{}
+			if readData {
+				st.LastReadDataCheck = now
+			}
 		}
 	}
 	if !changed {

@@ -50,6 +50,9 @@ All notable changes are listed here. The format follows
 - A run of the scheduled task, as `SYSTEM`, was invisible to `status` in an
   administrator console, which reported that it could not tell whether a
   run was in progress.
+- A failed prune or check counted as done until the next interval, a week
+  by default. It is now retried after `retry_after`, and `status` shows
+  the last success and the failure.
 
 ## [0.1.0] - 2026-11-25
 

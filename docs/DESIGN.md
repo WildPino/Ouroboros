@@ -259,8 +259,10 @@ If a backup fails because the disk is full:
   backups for an arbitrary time.
 - Jobs run sequentially, in config order.
 - Maintenance tasks (normal prune, `check`) run after jobs, when due. Their
-  timestamps record the attempt, not the success: a failing check is reported
-  once per interval, not on every tick. Right after `init` both are due.
+  timestamps record the last success; a failure is recorded apart and
+  retried after `retry_after`, like a failed job, so it is reported at that
+  pace and not on every tick, and a new repository is not left unchecked
+  for a whole interval. Right after `init` both are due.
 - `run --job NAME` runs only that job (when due, or always with `--force`)
   and skips maintenance.
 

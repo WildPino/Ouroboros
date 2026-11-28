@@ -32,10 +32,15 @@ func (j JobState) Failed() bool { return j.LastAttempt.After(j.LastSuccess) }
 
 // State is the content of state.json.
 type State struct {
-	Jobs              map[string]JobState `json:"jobs"`
-	LastPrune         time.Time           `json:"last_prune,omitzero"`
-	LastCheck         time.Time           `json:"last_check,omitzero"`
-	LastReadDataCheck time.Time           `json:"last_read_data_check,omitzero"`
+	Jobs map[string]JobState `json:"jobs"`
+	// The last successful maintenance of each kind.
+	LastPrune         time.Time `json:"last_prune,omitzero"`
+	LastCheck         time.Time `json:"last_check,omitzero"`
+	LastReadDataCheck time.Time `json:"last_read_data_check,omitzero"`
+	// PruneFailed and CheckFailed are the times of a failed attempt since
+	// the last success, retried after retry_after; zero after a success.
+	PruneFailed time.Time `json:"prune_failed,omitzero"`
+	CheckFailed time.Time `json:"check_failed,omitzero"`
 }
 
 // Load reads state.json; a missing file yields an empty state.

@@ -63,3 +63,24 @@ func TestMaintenanceDue(t *testing.T) {
 		}
 	}
 }
+
+func TestMaintenanceRetryDue(t *testing.T) {
+	week, retry := 7*24*time.Hour, 30*time.Minute
+	tests := []struct {
+		name              string
+		last, failed, now time.Time
+		want              bool
+	}{
+		{"never run", time.Time{}, time.Time{}, t0, true},
+		{"failed, waiting", time.Time{}, t0, t0.Add(retry - time.Second), false},
+		{"failed, retry", time.Time{}, t0, t0.Add(retry), true},
+		{"failure older than success", t0, t0.Add(-time.Hour), t0.Add(time.Hour), false},
+		{"failed after success", t0, t0.Add(time.Hour), t0.Add(time.Hour + retry), true},
+		{"clock set back", t0, t0.Add(time.Hour), t0, true},
+	}
+	for _, tt := range tests {
+		if got := MaintenanceRetryDue(tt.last, tt.failed, week, retry, tt.now); got != tt.want {
+			t.Errorf("%s: got %v", tt.name, got)
+		}
+	}
+}

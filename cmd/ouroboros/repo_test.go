@@ -225,7 +225,9 @@ func TestCheckCommand(t *testing.T) {
 		t.Fatalf("history %+v", recs)
 	}
 	st, _ := state.Load(filepath.Join(c.dir, state.StateFile))
-	if st.LastCheck.IsZero() || st.LastReadDataCheck.IsZero() || !st.LastCheck.After(st.LastReadDataCheck) {
+	// The failed check is recorded as a failure; the successful one stays
+	// the last check.
+	if st.LastCheck.IsZero() || !st.LastReadDataCheck.Equal(st.LastCheck) || !st.CheckFailed.After(st.LastCheck) {
 		t.Fatalf("state %+v", st)
 	}
 }

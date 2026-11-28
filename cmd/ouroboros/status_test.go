@@ -36,7 +36,7 @@ func TestStatus(t *testing.T) {
 	c, d, now := newStatusCase(t)
 	st := state.State{Jobs: map[string]state.JobState{
 		"docs": {LastAttempt: now.Add(-time.Hour), LastSuccess: now.Add(-2 * time.Hour), LastError: "backup: source missing"},
-	}, LastPrune: now.AddDate(0, 0, -3)}
+	}, LastPrune: now.AddDate(0, 0, -3), CheckFailed: now.Add(-time.Hour)}
 	if err := state.Save(filepath.Join(c.dir, state.StateFile), st); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestStatus(t *testing.T) {
 		"Repository:      " + filepath.Join(c.dir, "repo") + ", 55.0 GB",
 		"History:         2 snapshots, oldest " + formatTime(now.AddDate(0, 0, -30)) + " (30 days)",
 		"Scheduled task:  installed, every 15m\n",
-		"last prune " + formatTime(now.AddDate(0, 0, -3)) + ", last check never",
+		"last prune " + formatTime(now.AddDate(0, 0, -3)) + ", last check never (failed " + formatTime(now.Add(-time.Hour)) + ")",
 		"FAILED " + formatTime(now.Add(-time.Hour)),
 		"150.0 MB", // 100 MB × growth_factor 1.5
 		"docs: backup: source missing",

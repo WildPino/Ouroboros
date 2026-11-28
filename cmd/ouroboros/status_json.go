@@ -54,6 +54,8 @@ type maintenanceOut struct {
 	LastPrune         *time.Time `json:"last_prune"`
 	LastCheck         *time.Time `json:"last_check"`
 	LastReadDataCheck *time.Time `json:"last_read_data_check"`
+	PruneFailed       *time.Time `json:"prune_failed"`
+	CheckFailed       *time.Time `json:"check_failed"`
 }
 
 type jobOut struct {
@@ -87,6 +89,8 @@ func statusJSON(r statusReport) statusOut {
 			LastPrune:         timeOrNil(r.st.LastPrune),
 			LastCheck:         timeOrNil(r.st.LastCheck),
 			LastReadDataCheck: timeOrNil(r.st.LastReadDataCheck),
+			PruneFailed:       timeOrNil(r.st.PruneFailed),
+			CheckFailed:       timeOrNil(r.st.CheckFailed),
 		},
 		Jobs:     []jobOut{},
 		Recent:   []recordOut{},
