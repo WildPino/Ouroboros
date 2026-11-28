@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -227,14 +228,24 @@ func checkNewPassword(pw []byte) error {
 	if !bytes.Equal(bytes.TrimSpace(pw), pw) {
 		return errors.New("password must not start or end with spaces")
 	}
+	// Text in another encoding would give bytes that the same password
+	// typed elsewhere does not.
+	if !utf8.Valid(pw) {
+		return errors.New("password must be UTF-8 text")
+	}
 	return nil
 }
+
+var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
 // maxPasswordBytes bounds what --password-stdin reads.
 const maxPasswordBytes = 1024
 
 // readPasswordLine reads the password from the first line of r, without a
-// trailing CR LF or LF. It reads one byte at a time so that no copy of the
+// trailing CR LF or LF, and without the UTF-8 byte order mark that Windows
+// PowerShell 5.1 writes before piped text when $OutputEncoding is UTF-8:
+// kept, it would become part of the password and the password written
+// down would no longer open the repository. It reads one byte at a time so that no copy of the
 // password stays in a buffer it cannot clear, and so that it does not wait
 // for the writer to close the stream after the line.
 func readPasswordLine(r io.Reader) ([]byte, error) {
@@ -265,6 +276,11 @@ func readPasswordLine(r io.Reader) ([]byte, error) {
 	if n := len(pw); n > 0 && pw[n-1] == '\r' {
 		pw[n-1] = 0
 		pw = pw[:n-1]
+	}
+	if bytes.HasPrefix(pw, utf8BOM) {
+		n := copy(pw, pw[len(utf8BOM):])
+		secret.Clear(pw[n:])
+		pw = pw[:n]
 	}
 	if len(pw) == 0 {
 		return nil, errors.New("no password on standard input")

@@ -553,11 +553,12 @@ func TestInitPasswordStdin(t *testing.T) {
 
 func TestReadPasswordLine(t *testing.T) {
 	for in, want := range map[string]string{
-		"correct horse\n":       "correct horse",
-		"correct horse\r\n":     "correct horse",
-		"correct horse":         "correct horse",
-		"pass word\nmore\n":     "pass word",
-		"\u00e8 una password\n": "\u00e8 una password",
+		"correct horse\n":         "correct horse",
+		"correct horse\r\n":       "correct horse",
+		"correct horse":           "correct horse",
+		"pass word\nmore\n":       "pass word",
+		"\u00e8 una password\n":   "\u00e8 una password",
+		"\ufeffcorrect horse\r\n": "correct horse",
 	} {
 		got, err := readPasswordLine(strings.NewReader(in))
 		if err != nil || string(got) != want {
@@ -578,5 +579,9 @@ func TestReadPasswordLine(t *testing.T) {
 	c.deps.stdin = strings.NewReader("short\n")
 	if err := runInit(context.Background(), c.opts, c.deps); err == nil || !strings.Contains(err.Error(), "at least") || c.secretExists(t) {
 		t.Fatalf("short password: %v", err)
+	}
+	c.deps.stdin = strings.NewReader("caf\xe9 au lait\n")
+	if err := runInit(context.Background(), c.opts, c.deps); err == nil || !strings.Contains(err.Error(), "UTF-8") || c.secretExists(t) {
+		t.Fatalf("password in another encoding: %v", err)
 	}
 }

@@ -283,7 +283,8 @@ before anything is deleted; a backup in progress, with `locked`.
 ## init
 
 `init --json --password-stdin` reads the password from the first line of
-standard input and ends with:
+standard input, as UTF-8 text; a byte order mark before it is ignored. It
+ends with:
 
 ```json
 {"repository": "B:\\ouroboros", "password_file": "C:\\ProgramData\\Ouroboros\\secret.bin"}
