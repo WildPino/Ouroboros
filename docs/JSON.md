@@ -362,6 +362,10 @@ writes `restore` events, about one per second, then the result.
 ```
 
 `total_files` counts the files and folders the selection matched;
-`files_restored` leaves out those already present and identical. A selection
+`files_restored` leaves out those already present and identical.
+
+`restore --json SNAPSHOT --original --include PATH...` restores each path to
+where it was backed up. Its events add up over the folders involved, and its
+result has `"original": true` and an empty `target`. A selection
 that matches nothing ends with an error line of code `nothing_matched`.
 Stopping the process stops the restore; the files restored so far stay.

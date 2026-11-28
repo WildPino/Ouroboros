@@ -142,8 +142,13 @@ type CheckOptions struct {
 // RestoreOptions selects what to restore and where.
 type RestoreOptions struct {
 	SnapshotID string
-	Target     string
-	Include    []string
+	// Subfolder, when set, restores only this folder of the snapshot, in
+	// restic's form (/C/Users/me), with its contents directly in Target
+	// instead of under their full path. Include patterns are then relative
+	// to it.
+	Subfolder string
+	Target    string
+	Include   []string
 
 	// Progress, when set, receives restic's periodic progress reports from
 	// the goroutine reading its output.

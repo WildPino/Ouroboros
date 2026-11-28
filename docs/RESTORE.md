@@ -49,8 +49,19 @@ once you have checked them.
 
 A target folder that already contains files is refused, so a restore never
 mixes old and new files by accident. `--overwrite` allows it, and then files
-with the same name are replaced. Restoring straight over the original folders
-is possible this way, but restoring elsewhere first is safer.
+with the same name are replaced. Restoring elsewhere first is safer.
+
+To put chosen files and folders back where they were, replacing the current
+files with the same names, give their full paths with `--original`:
+
+```powershell
+ouroboros restore 6d904825 --original --include 'C:\Users\me\Documents\taxes' --include 'C:\Users\me\Documents\cv.pdf'
+```
+
+Each one is restored into the folder that holds it; other files in those
+folders, and the folders above them, are left as they are. Names containing
+`*`, `?` or `[` cannot be restored this way, since restic would read them as
+patterns; restore them to another folder and copy them back.
 
 The target cannot be inside the repository, and the repository cannot be
 inside the target.

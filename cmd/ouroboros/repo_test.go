@@ -26,6 +26,7 @@ type fakeRepo struct {
 	calls      []string
 	checkErr   error
 	restored   backend.RestoreOptions
+	restores   []backend.RestoreOptions
 	restoreErr error
 	// deletes allows Forget and Prune, which fail otherwise.
 	deletes bool
@@ -62,6 +63,7 @@ func (f *fakeRepo) Check(_ context.Context, o backend.CheckOptions) error {
 func (f *fakeRepo) Restore(_ context.Context, o backend.RestoreOptions) (backend.RestoreResult, error) {
 	f.calls = append(f.calls, "restore "+o.SnapshotID)
 	f.restored = o
+	f.restores = append(f.restores, o)
 	if o.Progress != nil {
 		o.Progress(backend.RestoreProgress{PercentDone: 0.5, FilesRestored: 1, TotalFiles: 2})
 	}

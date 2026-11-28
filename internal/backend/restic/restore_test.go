@@ -112,3 +112,64 @@ func TestIntegrationList(t *testing.T) {
 		t.Fatalf("missing folder: %v", err)
 	}
 }
+
+// TestIntegrationRestoreSubfolder restores chosen entries of one folder
+// back into that folder, as "restore --original" does: the chosen entries
+// get their backed-up content, the others stay as they are, and nothing
+// else is created.
+func TestIntegrationRestoreSubfolder(t *testing.T) {
+	e := newIntegrationEnv(t)
+	ctx := context.Background()
+	b := e.backend(t, filepath.Join(e.dir, "repo"))
+	if err := b.Init(ctx); err != nil {
+		t.Fatal(err)
+	}
+	keep := filepath.Join(e.dir, "src", "keep")
+	writeFile(t, filepath.Join(keep, "a.txt"), "original a")
+	writeFile(t, filepath.Join(keep, "sub", "d.txt"), "original d")
+	writeFile(t, filepath.Join(keep, "other.txt"), "original other")
+	res, err := b.Backup(ctx, backend.Job{Name: "sub", Paths: []string{filepath.Join(e.dir, "src")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writeFile(t, filepath.Join(keep, "a.txt"), "changed a")
+	writeFile(t, filepath.Join(keep, "other.txt"), "changed other")
+	if err := os.Remove(filepath.Join(keep, "sub", "d.txt")); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(keep, "sub", "new.txt"), "new")
+
+	r, err := b.Restore(ctx, backend.RestoreOptions{
+		SnapshotID: res.SnapshotID, Subfolder: SnapshotPath(keep), Target: keep, Include: []string{"/a.txt", "/sub"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.TotalFiles == 0 {
+		t.Errorf("result %+v", r)
+	}
+	for name, want := range map[string]string{
+		"a.txt":                         "original a",
+		filepath.Join("sub", "d.txt"):   "original d",
+		"other.txt":                     "changed other",
+		filepath.Join("sub", "new.txt"): "new",
+	} {
+		got, err := os.ReadFile(filepath.Join(keep, name))
+		if err != nil || string(got) != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, err, want)
+		}
+	}
+	entries, _ := os.ReadDir(keep)
+	var names []string
+	for _, en := range entries {
+		names = append(names, en.Name())
+	}
+	if strings.Join(names, ",") != "a.txt,other.txt,sub" {
+		t.Errorf("the folder holds %q", names)
+	}
+
+	if _, err := b.Restore(ctx, backend.RestoreOptions{SnapshotID: res.SnapshotID, Subfolder: "C:/x", Target: keep}); err == nil {
+		t.Error("accepted a subfolder that is not a snapshot path")
+	}
+}

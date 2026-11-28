@@ -306,18 +306,23 @@ type restoreOptions struct {
 	target    string
 	include   []string
 	overwrite bool
+	// original restores each --include path to where it was backed up.
+	original bool
 }
 
 func newRestoreCmd(opts *options) *cobra.Command {
 	var ro restoreOptions
 	cmd := &cobra.Command{
-		Use:   "restore SNAPSHOT --target DIR",
+		Use:   "restore SNAPSHOT (--target DIR | --original --include PATH...)",
 		Short: "Restore files from a snapshot",
 		Long: "Restore a snapshot, or the parts of it matching --include, into the target folder.\n" +
 			"Files keep their full original path under the target, for example\n" +
 			`C:\Users\me\file.txt restored to D:\restore becomes D:\restore\C\Users\me\file.txt.` + "\n" +
 			"A target folder that is not empty is refused unless --overwrite is given; then\n" +
-			"files with the same name are replaced.",
+			"files with the same name are replaced.\n\n" +
+			"With --original, each --include, which must then be a full path such as\n" +
+			`C:\Users\me\Documents\taxes, is restored to where it was backed up, replacing` + "\n" +
+			"files with the same names; other files in those folders are left as they are.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runRestore(cmd.Context(), opts, defaultRepoDeps(), args[0], ro)
@@ -326,11 +331,14 @@ func newRestoreCmd(opts *options) *cobra.Command {
 	cmd.Flags().StringVar(&ro.target, "target", "", "folder to restore into (required)")
 	cmd.Flags().StringArrayVar(&ro.include, "include", nil, "restore only paths matching this `PATTERN` (repeatable)")
 	cmd.Flags().BoolVar(&ro.overwrite, "overwrite", false, "allow a target folder that is not empty")
-	cmd.MarkFlagRequired("target")
+	cmd.Flags().BoolVar(&ro.original, "original", false, "restore the --include paths to their original place, replacing files")
 	return supportsJSON(cmd)
 }
 
 func runRestore(ctx context.Context, opts *options, d repoDeps, ref string, ro restoreOptions) error {
+	if ro.original {
+		return runRestoreOriginal(ctx, opts, d, ref, ro)
+	}
 	if ro.target == "" {
 		return errors.New("--target is required")
 	}
@@ -452,6 +460,7 @@ type restoreOut struct {
 	Job           string    `json:"job"`
 	Time          time.Time `json:"time"`
 	Target        string    `json:"target"`
+	Original      bool      `json:"original,omitempty"`
 	TotalFiles    uint64    `json:"total_files"`
 	FilesRestored uint64    `json:"files_restored"`
 	TotalBytes    uint64    `json:"total_bytes"`

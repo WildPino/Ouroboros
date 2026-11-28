@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/WildPino/ouroboros/internal/backend"
 )
@@ -288,12 +289,19 @@ func (b *Restic) Restore(ctx context.Context, opts backend.RestoreOptions) (back
 	if err := checkIDs(opts.SnapshotID); err != nil {
 		return res, err
 	}
+	ref := opts.SnapshotID
+	if opts.Subfolder != "" {
+		if !strings.HasPrefix(opts.Subfolder, "/") || strings.ContainsFunc(opts.Subfolder, unicode.IsControl) {
+			return res, fmt.Errorf("restic restore: %q is not a snapshot path", opts.Subfolder)
+		}
+		ref += ":" + opts.Subfolder
+	}
 	args := []string{"restore", "--json", "--target", opts.Target}
 	for _, inc := range opts.Include {
 		// Case-insensitive, like the file systems the paths come from.
 		args = append(args, "--iinclude", includePattern(inc))
 	}
-	args = append(args, "--", opts.SnapshotID)
+	args = append(args, "--", ref)
 	_, err := b.run(ctx, call{
 		args:    args,
 		timeout: b.opts.Timeouts.Restore,
