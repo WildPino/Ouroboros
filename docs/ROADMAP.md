@@ -236,10 +236,10 @@ Done when: every configuration change made in the window passes
 
 ### M8.8 — Restore
 
-- [ ] Pick job and snapshot by date, browse folders, select files and
+- [x] Pick job and snapshot by date, browse folders, select files and
       folders, choose the target, restore with progress
-- [ ] Extra confirmation to restore over the original location
-- [ ] Bridge calls `restore.run` and `restore.cancel`
+- [x] Extra confirmation to restore over the original location
+- [x] Bridge calls `restore.run` and `restore.cancel`
 
 Done when: files chosen in the window are restored identical, checked by a
 test and by the owner's manual run.

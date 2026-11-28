@@ -187,6 +187,8 @@ func Run(opts Options) error {
 	}
 	w.Navigate(start)
 	w.Run()
+	// A restore must not go on unseen once its window is gone.
+	bridge.StopRestore(10 * time.Second)
 	return nil
 }
 

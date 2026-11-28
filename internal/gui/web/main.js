@@ -1,11 +1,12 @@
-// The main window (docs/WIREFRAMES.md 2, 5, 7 and 7.1): the backups and
-// their state, the program settings, uninstall and update.
+// The main window (docs/WIREFRAMES.md 2, 5, 6, 7 and 7.1): the backups and
+// their state, restore, the program settings, uninstall and update.
 
 import { api, onEvent, BridgeError } from "./bridge.js";
 import { text } from "./strings.js";
 import { bar, el, formatBytes, formatCount, formatDate, formatWhen, show } from "./ui.js";
 import { showEditor } from "./editor.js";
 import { showRemoved } from "./removed.js";
+import { showRestore as drawRestore } from "./restore.js";
 import { showSettings as drawSettings } from "./settings.js";
 
 // Quick refresh while the window is visible (DESIGN.md §12.8, question 8).
@@ -111,13 +112,15 @@ export function startMain(root, info) {
         label,
       );
     const backups = tab("backups", text.backups);
+    const restore = tab("restore", text.restoreTab);
     const settings = tab("settings", text.settings);
     backups.addEventListener("click", () => {
       s.view = "backups";
       showBackups();
     });
+    restore.addEventListener("click", showRestore);
     settings.addEventListener("click", showSettings);
-    return el("nav", { class: "header" }, el("h1", {}, text.title), el("div", { class: "tabs" }, backups, settings));
+    return el("nav", { class: "header" }, el("h1", {}, text.title), el("div", { class: "tabs" }, backups, restore, settings));
   }
 
   async function act(f) {
@@ -338,6 +341,19 @@ export function startMain(root, info) {
     const back = el("button", { type: "button" }, text.back);
     back.addEventListener("click", showBackups);
     show(root, topBar(), el("h2", {}, text.recentProblems), problemList(recent), el("div", { class: "buttons" }, back));
+  }
+
+  // 6. Restore, from the backups configured and the removed ones that
+  // still have versions.
+  function showRestore() {
+    s.view = "restore";
+    const jobs = ((s.status && s.status.jobs) || []).map((j) => j.name);
+    for (const r of s.removed) {
+      if (!jobs.includes(r.name)) {
+        jobs.push(r.name);
+      }
+    }
+    drawRestore(root, topBar, jobs, back);
   }
 
   // 5. Settings, with the program at the end.

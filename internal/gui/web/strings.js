@@ -192,4 +192,42 @@ export const text = Object.freeze({
   filesOf: (done, total) => `${done} of ${total} files`,
   bytesOf: (done, total) => `${done} of ${total}`,
   firstBackupDone: "The first backup is finished.",
+
+  restoreTab: "Restore",
+  restoreFrom: "Restore from:",
+  noVersions: "This backup has no versions yet.",
+  pinned: "pinned",
+  open: "Open >",
+  otherVersion: "< Other version",
+  allDrives: "Drives",
+  folderType: "folder",
+  emptyFolder: "This folder is empty.",
+  selectedCount: (folders, files) => {
+    if (folders === 0 && files === 0) {
+      return "Nothing selected yet: tick the files and folders to restore.";
+    }
+    const f = folders === 1 ? "1 folder" : `${folders} folders`;
+    const n = files === 1 ? "1 file" : `${files} files`;
+    if (folders === 0) {
+      return `${n} selected`;
+    }
+    return files === 0 ? `${f} selected` : `${f} and ${n} selected`;
+  },
+  restoreTo: "Restore to:",
+  toNewFolder: (day) => `A new folder: Desktop\\Restored ${day}`,
+  toFolder: (path) => `A new folder: ${path}`,
+  toOriginal: "The original place, replacing current files",
+  restore: "Restore",
+  continue: "Continue",
+  replaceQuestion: (when) => `Files in the original folders with the same names will be replaced by the versions from ${when}. Continue?`,
+  restoring: "Restoring",
+  preparing: "Preparing...",
+  stop: "Stop",
+  restoreTitle: "Restore",
+  restoredTo: (n, target) => `${n} files restored to ${target}`,
+  restoredOriginal: (n) => `${n} files put back in their original place.`,
+  restoreStopped: (n) => `The restore was stopped after ${n} files; the files restored so far stay.`,
+  nothingMatched: "None of the chosen files is in this version.",
+  openFolder: "Open folder",
+  finish: "Done",
 });

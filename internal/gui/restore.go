@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"time"
 )
 
 // maxRestorePaths bounds a restore selection; the command line gets one
@@ -27,6 +28,8 @@ type restoreState struct {
 	mu      sync.Mutex
 	cancel  context.CancelFunc
 	stopped bool
+	// ended is closed when the running restore returns.
+	ended chan struct{}
 	// target is the folder of the last restore to a new folder, which
 	// restore.openFolder shows.
 	target string
@@ -94,13 +97,15 @@ func (b *Bridge) restoreRun(ctx context.Context, raw json.RawMessage) (any, erro
 		return nil, &Error{Code: CodeFailed, Message: "A restore is already running."}
 	}
 	runCtx, cancel := context.WithCancel(ctx)
-	b.restore.cancel, b.restore.stopped = cancel, false
+	ended := make(chan struct{})
+	b.restore.cancel, b.restore.stopped, b.restore.ended = cancel, false, ended
 	b.restore.mu.Unlock()
 	defer func() {
 		b.restore.mu.Lock()
 		b.restore.cancel = nil
 		b.restore.mu.Unlock()
 		cancel()
+		close(ended)
 	}()
 
 	if a.OverOriginal {
@@ -118,7 +123,9 @@ func (b *Bridge) restoreRun(ctx context.Context, raw json.RawMessage) (any, erro
 	})
 	b.restore.mu.Lock()
 	stopped := b.restore.stopped
-	if err == nil && target != "" {
+	// A stopped restore keeps what it restored, which the user may want
+	// to look at.
+	if (err == nil || stopped) && target != "" {
 		b.restore.target = target
 	}
 	b.restore.mu.Unlock()
@@ -161,4 +168,25 @@ func (b *Bridge) restoreOpenFolder(_ context.Context, raw json.RawMessage) (any,
 	return struct {
 		Opened bool `json:"opened"`
 	}{true}, nil
+}
+
+// StopRestore stops a running restore and waits up to timeout for its
+// process to end, so that closing the window does not leave it running.
+// It reports whether no restore is left running.
+func (b *Bridge) StopRestore(timeout time.Duration) bool {
+	b.restore.mu.Lock()
+	if b.restore.cancel == nil {
+		b.restore.mu.Unlock()
+		return true
+	}
+	b.restore.stopped = true
+	b.restore.cancel()
+	ended := b.restore.ended
+	b.restore.mu.Unlock()
+	select {
+	case <-ended:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
 }

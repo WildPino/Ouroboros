@@ -169,6 +169,12 @@ func TestRestoreCancel(t *testing.T) {
 	if res := r.call(t, `{"id":3,"call":"restore.cancel"}`); res.Error != nil || string(res.Result) != `{"stopped":true}` {
 		t.Errorf("cancel: %+v %s", res.Error, res.Result)
 	}
+	if !r.bridge.StopRestore(10 * time.Second) {
+		t.Error("the restore was still running")
+	}
+	if res := r.call(t, `{"id":4,"call":"restore.openFolder"}`); res.Error != nil || len(r.opened) != 1 || r.opened[0] != r.target {
+		t.Errorf("open the stopped restore's folder: %+v, opened %q", res.Error, r.opened)
+	}
 	select {
 	case g := <-done:
 		if g.Error == nil || g.Error.Code != CodeCancelled {
@@ -181,6 +187,12 @@ func TestRestoreCancel(t *testing.T) {
 	defer mu.Unlock()
 	if len(events) != 1 || events[0].Event != "restore" {
 		t.Errorf("events %+v", events)
+	}
+}
+
+func TestStopRestoreWithoutRestore(t *testing.T) {
+	if !newRestoreFixture(t).bridge.StopRestore(time.Millisecond) {
+		t.Error("nothing was running")
 	}
 }
 

@@ -332,3 +332,34 @@ backup's versions through a fake command line. On a machine set up as above:
    typed exactly, Windows asks once more, and the progress shows until the
    end. `ouroboros snapshots` no longer lists `Test`. Start a backup first
    and try again: the screen says a backup is running.
+
+## Restore by hand
+
+`TestIntegrationRestoreSubfolder` restores chosen entries of a folder back
+into it with the real restic, in temporary folders, and checks that the
+other entries keep their current content. The tests of `internal/gui` cover
+`restore.run`, `restore.cancel` and `restore.openFolder` through a fake
+command line: the folder allowlist, the native confirmation before
+restoring over the originals, one restore at a time, and "Stop". On a
+machine set up as above, with a backup of a test folder holding a few
+files and a subfolder:
+
+1. **To a new folder.** "Restore", choose the backup and the newest
+   version, "Open >". Move into the subfolder and back: the ticks stay.
+   Tick one file and the subfolder, keep "A new folder", "Restore": the
+   bar fills, then "Open folder" shows `Desktop\Restored YYYY-MM-DD` with
+   the files below their full path, identical to the originals
+   (`Get-FileHash` on both). A second restore the same day goes to
+   `Restored YYYY-MM-DD (2)`.
+2. **To a chosen folder.** "Change...", pick an empty folder, "Restore": the
+   files go there. Pick a folder that is not empty: the restore is refused
+   and says why.
+3. **Over the original.** Change one file of the test folder and delete
+   another, then restore both with "The original place": the window asks,
+   then Windows asks; "Cancel" in the message box restores nothing. With
+   "OK" both files are back with their backed-up content, and the other
+   files in the folder are unchanged.
+4. **Stop.** Restore a large folder to a new folder and press "Stop": the
+   window says how many files were restored, and Task Manager shows no
+   `restic.exe` left. Start another and close the window instead: again no
+   `restic.exe` is left.
