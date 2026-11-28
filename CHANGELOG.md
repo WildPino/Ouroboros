@@ -4,6 +4,42 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `Ouroboros.exe`, one download that installs and runs everything: it
+  includes the command line and a pinned official restic, asks for
+  administrator rights and opens a window.
+- Guided first setup: the backup drive and folder, the folders to back up,
+  and the password; it then installs the program, creates the storage,
+  schedules the backups and starts the first one.
+- Installation in `C:\Program Files\Ouroboros`, with a Start menu entry, an
+  entry in "Installed apps" and the command line on the machine `PATH`.
+  Running a newer `Ouroboros.exe` updates it; an older one refuses. Version
+  0.1.0 copied by hand is replaced, and its scheduled task kept.
+- Main window: each backup with its result, next run, folders and versions,
+  "Back up now", the backup drive's space, recent problems, pause and resume
+  of the automatic backups, refreshed while it is open.
+- Adding, editing and removing backups, and the space settings, from the
+  window; a configuration edited by hand is not overwritten without asking.
+- Restore from the window: choose a version by date, tick files and folders,
+  and restore them to a new folder or back where they were, with progress
+  and "Stop".
+- Deleting the versions of a removed backup, from the window or with
+  `forget-job`, after typing its name.
+- Uninstall from the window or from "Installed apps", optionally removing the
+  configuration and the stored password; the backups stay.
+- Changes that can delete backups or replace files ask once more in a
+  Windows message box.
+- Commands: `ls`, `restore --original`, `forget-job`, `pause`, `resume`, and
+  `--json` output for most commands, described in `docs/JSON.md`.
+- `init --password-stdin`.
+
+### Changed
+
+- `status` reports each job's folders and the warnings of its last backup.
+
 ## [0.1.0] - 2026-11-25
 
 First release.

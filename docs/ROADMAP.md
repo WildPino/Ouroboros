@@ -246,7 +246,7 @@ test and by the owner's manual run.
 
 ### M8.9 — Release v0.2.0
 
-- [ ] README, `docs/RESTORE.md`, `docs/TESTING.md` and CHANGELOG for the
+- [x] README, `docs/RESTORE.md`, `docs/TESTING.md` and CHANGELOG for the
       window
 - [ ] Full manual test by the owner on a machine without development tools
 - [ ] Tag `v0.2.0`

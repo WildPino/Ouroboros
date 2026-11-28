@@ -10,8 +10,8 @@ removed automatically, never the newest ones.
 Like the serpent eating its own tail, the backup history consumes its oldest
 part to make room for the new.
 
-> **Status:** 0.1.0, the first release. Run it alongside your existing backup
-> until it has proven itself on your machine.
+> **Status:** 0.2.0, the first release with a window. Run it alongside your
+> existing backup until it has proven itself on your machine.
 
 ---
 
@@ -52,6 +52,7 @@ Ouroboros.
 | Scheduling | Ouroboros tick via Windows Task Scheduler |
 | Integrity checks | periodic `restic check`, with partial data verification |
 | Tuning for large-RAM machines | memory profile adjusts read concurrency and pack size |
+| Window for setup, backups, restore and settings | `Ouroboros.exe`, running the same command line the task runs |
 
 ## How it works
 
@@ -77,19 +78,56 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
 ## Requirements
 
 - Windows 10 or 11 (x64)
-- [restic](https://restic.net) 0.17 or later, on the system `PATH` or set
-  with `restic_path` in the configuration (the scheduled task runs as
-  `SYSTEM` and does not see a `PATH` set for one user)
 - Administrator rights (needed for VSS and for the scheduled task)
 - A dedicated partition or drive for the repository (NTFS or ReFS)
+- For the window, the Microsoft Edge WebView2 Runtime, which is part of
+  Windows 11 and of most Windows 10 installations; without it the window
+  offers to open Microsoft's download page
+- For the command line alone, [restic](https://restic.net) 0.17 or later
+  (`Ouroboros.exe` includes it)
 
-## Quick start
+## Install
+
+Download `Ouroboros.exe` from the latest release and check it against
+`checksums.txt` (`Get-FileHash Ouroboros.exe`). Double-click it and approve
+the administrator prompt.
+
+The program is not signed yet, so Windows may first show "Windows protected
+your PC": choose "More info", then "Run anyway". On Windows 11 with Smart App
+Control turned on, Windows blocks unsigned programs without offering a way
+past; use the command line below instead.
+
+The first time, a guided setup asks:
+
+1. where to store the backups: a drive, ideally a dedicated one, and a folder
+   on it;
+2. what to back up: Documents, Desktop and Pictures, and any folder you add;
+3. a password for the backups.
+
+It then installs Ouroboros in `C:\Program Files\Ouroboros`, writes the
+configuration, creates the storage, schedules the automatic backups and starts
+the first one. **Write down the password and keep it somewhere else.** Without
+it the backups cannot be decrypted, by Ouroboros or by anyone.
+
+Afterwards Ouroboros is in the Start menu. Its window shows each backup and
+the space on the backup drive, starts a backup at once, pauses the automatic
+backups, adds and edits backups, changes the space settings, and restores
+files, to a new folder or back where they were. Closing the window changes
+nothing: the scheduled task does the work. Running a newer `Ouroboros.exe`
+updates the installed program; uninstall it from Settings in the window or
+from Windows "Installed apps".
+
+The command line is installed too, as `ouroboros` in a new terminal.
+
+## Command line only
 
 Download the zip of the latest release, check it against `checksums.txt`
 (`Get-FileHash ouroboros_*.zip`), and extract `ouroboros.exe` into a folder
 that only administrators can change, such as `C:\Program Files\Ouroboros`. The
 scheduled task runs it as `SYSTEM`, so `install` refuses an executable in a
-temporary folder and warns when other users could replace it.
+temporary folder and warns when other users could replace it. restic must be
+on the system `PATH` or set with `restic_path` in the configuration, since the
+scheduled task runs as `SYSTEM` and does not see a `PATH` set for one user.
 
 In an Administrator PowerShell:
 
@@ -155,6 +193,7 @@ vss = true
 | `ouroboros snapshots [--job NAME]` | List snapshots |
 | `ouroboros ls SNAPSHOT [FOLDER]` | List one folder of a snapshot, or its drives |
 | `ouroboros restore SNAPSHOT --target DIR [--include PATH] [--overwrite]` | Restore files (into an empty folder unless `--overwrite`) |
+| `ouroboros restore SNAPSHOT --original --include PATH...` | Put chosen files and folders back where they were, replacing current ones |
 | `ouroboros reclaim --dry-run` | Show what would be deleted to reach the target free space |
 | `ouroboros forget-job NAME --dry-run` / `--confirm NAME` | List, then delete, the backups of a job removed from the configuration |
 | `ouroboros pin SNAPSHOT` / `unpin` | Protect a snapshot from automatic deletion |

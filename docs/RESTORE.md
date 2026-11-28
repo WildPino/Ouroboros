@@ -4,10 +4,28 @@ Backups are ordinary [restic](https://restic.net) snapshots. They can be
 restored with Ouroboros on the machine that made them, or with plain restic on
 any computer, as long as you have the repository and its password.
 
+## In the window
+
+Open Ouroboros from the Start menu and choose "Restore".
+
+1. Choose the backup in "Restore from" and a version by its date, newest
+   first, then "Open >".
+2. Move through the folders and tick the files and folders to restore. The
+   ticks stay while you move between folders.
+3. Choose where they go:
+   - "A new folder", by default `Restored` and the date on your desktop, or
+     an empty folder chosen with "Change...". The files keep their full path
+     below it, such as `Restored 2026-11-25\C\Users\me\Documents\cv.pdf`;
+   - "The original place" puts them back where they were, replacing the
+     current files with the same names. The window asks first, then Windows
+     asks once more.
+4. "Restore" shows the progress. "Stop" ends the restore and keeps the files
+   restored so far. At the end, "Open folder" shows the new folder.
+
+## With the command line
+
 All commands below need an Administrator console: only administrators can read
 the password that Ouroboros stores.
-
-## With Ouroboros
 
 ### 1. Find the snapshot
 
