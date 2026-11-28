@@ -769,7 +769,9 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
    - Uninstall removes everything else, then marks the running
      `Ouroboros.exe` and the then empty program folder for deletion at the
      next restart, and says so. No helper copy is started from a temporary
-     folder.
+     folder. An installation before that restart removes those marks
+     from `PendingFileRenameOperations`, and only those, or stops before
+     replacing any file if it cannot.
 5. The interactive user's known folders. Settled: when a standard user
    approves the UAC prompt with an administrator's credentials, the window
    runs as that administrator, and its own known folders are the

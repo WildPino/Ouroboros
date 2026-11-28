@@ -34,6 +34,9 @@ type Target struct {
 	UninstallKey string
 	// EnvironmentKey holds the Path value that gets bin\.
 	EnvironmentKey string
+	// SessionManagerKey holds the file operations pending until the next
+	// restart.
+	SessionManagerKey string
 	// DataDirSDDL is the security descriptor applied to DataDir.
 	DataDirSDDL string
 	// LockName is the run lock taken while files change.
@@ -65,14 +68,15 @@ func SystemTarget() (Target, error) {
 		return Target{}, fmt.Errorf("locate the Start menu: %w", err)
 	}
 	return Target{
-		ProgramDir:     filepath.Join(pf, "Ouroboros"),
-		DataDir:        filepath.Join(pd, "Ouroboros"),
-		StartMenuDir:   sm,
-		Registry:       registry.LOCAL_MACHINE,
-		UninstallKey:   `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Ouroboros`,
-		EnvironmentKey: `SYSTEM\CurrentControlSet\Control\Session Manager\Environment`,
-		DataDirSDDL:    DataDirSDDL,
-		LockName:       lock.Name,
+		ProgramDir:        filepath.Join(pf, "Ouroboros"),
+		DataDir:           filepath.Join(pd, "Ouroboros"),
+		StartMenuDir:      sm,
+		Registry:          registry.LOCAL_MACHINE,
+		UninstallKey:      `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Ouroboros`,
+		EnvironmentKey:    `SYSTEM\CurrentControlSet\Control\Session Manager\Environment`,
+		SessionManagerKey: `SYSTEM\CurrentControlSet\Control\Session Manager`,
+		DataDirSDDL:       DataDirSDDL,
+		LockName:          lock.Name,
 	}, nil
 }
 

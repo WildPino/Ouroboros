@@ -199,6 +199,13 @@ func (in *Installer) Install(ctx context.Context) (res InstallResult, err error)
 		total += f.size
 	}
 
+	// After an uninstall without a restart, the files it could not remove
+	// are still marked for deletion: the restart would remove them again
+	// once installed.
+	if _, err := in.cancelPendingDeletes(); err != nil {
+		return res, fmt.Errorf("%w; restart Windows, then install again", err)
+	}
+
 	// Every new file is written and checked before any installed one is
 	// replaced, so a damaged download changes nothing.
 	staged := 0

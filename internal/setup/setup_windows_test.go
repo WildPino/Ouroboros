@@ -107,12 +107,13 @@ func newEnv(t *testing.T) *env {
 		root: root,
 		sys:  &fakeSystem{task: platform.TaskMissing},
 		tgt: Target{
-			ProgramDir:     filepath.Join(root, "Program Files", "Ouroboros"),
-			DataDir:        filepath.Join(root, "ProgramData", "Ouroboros"),
-			StartMenuDir:   filepath.Join(root, "Start Menu", "Programs"),
-			Registry:       registry.CURRENT_USER,
-			UninstallKey:   key + `\Uninstall\Ouroboros`,
-			EnvironmentKey: key + `\Environment`,
+			ProgramDir:        filepath.Join(root, "Program Files", "Ouroboros"),
+			DataDir:           filepath.Join(root, "ProgramData", "Ouroboros"),
+			StartMenuDir:      filepath.Join(root, "Start Menu", "Programs"),
+			Registry:          registry.CURRENT_USER,
+			UninstallKey:      key + `\Uninstall\Ouroboros`,
+			EnvironmentKey:    key + `\Environment`,
+			SessionManagerKey: key + `\Session Manager`,
 			// The current user too, so that the test can clean up, and
 			// as owner, which needs no administrator rights.
 			DataDirSDDL: testDataDirSDDL(u.User.Sid),
@@ -638,6 +639,40 @@ func TestUninstallRunningWindow(t *testing.T) {
 	}
 	if _, err := os.Stat(e.tgt.binDir()); !os.IsNotExist(err) {
 		t.Errorf("bin folder still exists: %v", err)
+	}
+}
+
+// TestInstallCancelsPendingDeletes reinstalls after an uninstall whose
+// files are still marked for deletion at the next restart: the marks of
+// the installed files go, those of other programs stay.
+func TestInstallCancelsPendingDeletes(t *testing.T) {
+	e := newEnv(t)
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, e.tgt.SessionManagerKey, registry.SET_VALUE|registry.QUERY_VALUE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	app := e.tgt.path(appPath)
+	other := []string{`\??\C:\Other\a.tmp`, "", `\??\C:\Other\b.tmp`, `\??\C:\Other\c.tmp`}
+	ops := append([]string{`\??\` + strings.ToUpper(app), "", `\??\` + e.tgt.ProgramDir, ""}, other...)
+	ops = append(ops, `\??\`+e.tgt.path("Ouroboros.exe.old"), "")
+	if err := k.SetStringsValue(pendingValue, ops); err != nil {
+		t.Fatal(err)
+	}
+	e.install("v0.2.0")
+	got, _, err := k.GetStringsValue(pendingValue)
+	want := append(slices.Clone(other), `\??\`+e.tgt.path("Ouroboros.exe.old"), "")
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("pending = %q, %v; want %q", got, err, want)
+	}
+
+	// Without other operations the value goes.
+	if err := k.SetStringsValue(pendingValue, []string{`\??\` + app, ""}); err != nil {
+		t.Fatal(err)
+	}
+	e.install("v0.2.0")
+	if _, _, err := k.GetStringsValue(pendingValue); !errors.Is(err, registry.ErrNotExist) {
+		t.Errorf("value still there: %v", err)
 	}
 }
 
