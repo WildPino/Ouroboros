@@ -559,6 +559,9 @@ func TestReadPasswordLine(t *testing.T) {
 		"pass word\nmore\n":       "pass word",
 		"\u00e8 una password\n":   "\u00e8 una password",
 		"\ufeffcorrect horse\r\n": "correct horse",
+		// Windows PowerShell 5.1 with $OutputEncoding set to UTF-8 sends
+		// two byte order marks.
+		"\ufeff\ufeffcorrect horse\r\n": "correct horse",
 	} {
 		got, err := readPasswordLine(strings.NewReader(in))
 		if err != nil || string(got) != want {
@@ -568,6 +571,7 @@ func TestReadPasswordLine(t *testing.T) {
 	for in, want := range map[string]string{
 		"":                                      "no password",
 		"\n":                                    "no password",
+		"\ufeff\ufeff\r\n":                      "no password",
 		strings.Repeat("x", maxPasswordBytes+1): "longer than",
 	} {
 		if _, err := readPasswordLine(strings.NewReader(in)); err == nil || !strings.Contains(err.Error(), want) {

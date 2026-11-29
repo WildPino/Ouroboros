@@ -285,7 +285,7 @@ before anything is deleted; a backup in progress, with `locked`.
 ## init
 
 `init --json --password-stdin` reads the password from the first line of
-standard input, as UTF-8 text; a byte order mark before it is ignored. It
+standard input, as UTF-8 text; byte order marks before it are ignored. It
 ends with:
 
 ```json
@@ -294,6 +294,12 @@ ends with:
 
 The password never appears in the output. Without `--password-stdin` the
 password is asked twice on the console, which needs an interactive console.
+
+Windows PowerShell 5.1 encodes piped text with `$OutputEncoding`, US-ASCII
+by default, which turns letters outside ASCII, such as `è`, into `?`; the
+stored password is then not the one written down. Set
+`$OutputEncoding = [Text.Encoding]::UTF8` before the pipe, or use
+PowerShell 7, which sends UTF-8.
 
 ## install, uninstall
 

@@ -242,7 +242,7 @@ var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 const maxPasswordBytes = 1024
 
 // readPasswordLine reads the password from the first line of r, without a
-// trailing CR LF or LF, and without the UTF-8 byte order mark that Windows
+// trailing CR LF or LF, and without the UTF-8 byte order marks that Windows
 // PowerShell 5.1 writes before piped text when $OutputEncoding is UTF-8:
 // kept, it would become part of the password and the password written
 // down would no longer open the repository. It reads one byte at a time so that no copy of the
@@ -277,7 +277,9 @@ func readPasswordLine(r io.Reader) ([]byte, error) {
 		pw[n-1] = 0
 		pw = pw[:n-1]
 	}
-	if bytes.HasPrefix(pw, utf8BOM) {
+	// Windows PowerShell 5.1 with $OutputEncoding set to UTF-8 writes the
+	// mark twice.
+	for bytes.HasPrefix(pw, utf8BOM) {
 		n := copy(pw, pw[len(utf8BOM):])
 		secret.Clear(pw[n:])
 		pw = pw[:n]
