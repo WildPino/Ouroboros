@@ -317,8 +317,13 @@ func TestInstallFresh(t *testing.T) {
 	}
 	e.checkFiles()
 
+	// The same file, since the shortcut may store the long form of a
+	// temporary folder that has a short name (C:\Users\RUNNER~1 on CI).
 	got, err := shortcutTarget(e.tgt.shortcut())
-	if err != nil || !strings.EqualFold(got, e.tgt.path(appPath)) {
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same, err := sameFile(got, e.tgt.path(appPath)); err != nil || !same {
 		t.Errorf("shortcut target = %q, %v; want %q", got, err, e.tgt.path(appPath))
 	}
 	if want := `%SystemRoot%\system32;C:\Tools;` + e.tgt.binDir(); e.path() != want {
