@@ -244,6 +244,31 @@ copy as well (see the roadmap: repository mirroring).
 
 See [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io),
+certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [WildPino](https://github.com/WildPino)
+- Approvers: [WildPino](https://github.com/WildPino)
+
+Releases are built from this repository by the
+[release workflow](.github/workflows/release.yml) on GitHub-hosted runners,
+and each signing request is approved by hand. `Ouroboros.exe` includes the
+official `restic.exe` of the [restic](https://restic.net) project,
+unchanged and checked against its published SHA-256; it is not signed by
+this project. Releases up to 0.2.0 are not signed.
+
+### Privacy
+
+This program will not transfer any information to other networked systems
+unless specifically requested by the user or the person installing or
+operating it. Backups go only to the repository the user configures.
+
+<sub>The window is drawn by Microsoft's WebView2 Runtime, a part of Windows
+covered by the [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement);
+the window loads only its own pages, from the program.</sub>
+
 ## License
 
 MIT (see [LICENSE](LICENSE)).
