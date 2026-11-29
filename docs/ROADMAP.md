@@ -198,7 +198,7 @@ contract.
 ### M8.5 — First setup
 
 - [x] Three steps: backup drive and folder, folders to back up, password
-- [ ] Owner's manual test includes a standard user approving the prompt
+- [x] Owner's manual test includes a standard user approving the prompt
       with an administrator account: suggested folders are the user's
 - [x] Runs install (M8.3), writes the configuration, `init`, task, first
       backup with progress
@@ -249,7 +249,7 @@ test and by the owner's manual run.
 - [x] README, `docs/RESTORE.md`, `docs/TESTING.md` and CHANGELOG for the
       window
 - [x] Full manual test by the owner on a machine without development tools
-- [ ] Tag `v0.2.0`
+- [x] Tag `v0.2.0`
 
 ## Later
 
