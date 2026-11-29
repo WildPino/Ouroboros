@@ -115,7 +115,9 @@ backups, adds and edits backups, changes the space settings, and restores
 files, to a new folder or back where they were. Closing the window changes
 nothing: the scheduled task does the work. Running a newer `Ouroboros.exe`
 updates the installed program; uninstall it from Settings in the window or
-from Windows "Installed apps".
+from Windows "Installed apps". Uninstalling keeps the backups: the backup
+folder and, next to it, a reserve file of the same name ending in
+`.ballast` (2 GB by default), which can be deleted with the folder.
 
 The command line is installed too, as `ouroboros` in a new terminal.
 

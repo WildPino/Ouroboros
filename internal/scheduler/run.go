@@ -461,6 +461,7 @@ func (r *Runner) maintenance(ctx context.Context, st *state.State, res *Result) 
 			r.log().Error("routine prune failed", "err", err)
 			st.PruneFailed = now
 		} else {
+			r.log().Info("routine prune done", "freed", rep.Freed())
 			st.LastPrune, st.PruneFailed = now, time.Time{}
 		}
 		r.appendRecord(state.Record{Kind: state.KindPrune, Freed: rep.Freed()}, now, err)
@@ -486,6 +487,7 @@ func (r *Runner) maintenance(ctx context.Context, st *state.State, res *Result) 
 		if err != nil {
 			st.CheckFailed = now
 		} else {
+			r.log().Info("repository check done", "read_data", opts.ReadDataSubset)
 			st.LastCheck, st.CheckFailed = now, time.Time{}
 			if readData {
 				st.LastReadDataCheck = now

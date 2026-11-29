@@ -17,7 +17,9 @@ All notable changes are listed here. The format follows
 - Installation in `C:\Program Files\Ouroboros`, with a Start menu entry, an
   entry in "Installed apps" and the command line on the machine `PATH`.
   Running a newer `Ouroboros.exe` updates it; an older one refuses. Version
-  0.1.0 copied by hand is replaced, and its scheduled task kept.
+  0.1.0 copied by hand is replaced, and its scheduled task kept. Installing
+  again after an uninstall that kept the settings schedules the backups
+  again.
 - Main window: each backup with its result, next run, folders and versions,
   "Back up now", the backup drive's space, recent problems, pause and resume
   of the automatic backups, refreshed while it is open.
@@ -44,7 +46,7 @@ All notable changes are listed here. The format follows
 
 ### Fixed
 
-- `init --password-stdin` ignores the byte order mark that Windows
+- `init --password-stdin` ignores the byte order marks that Windows
   PowerShell 5.1 can put before piped text, which became part of the stored
   password, and refuses a password that is not UTF-8.
 - A run of the scheduled task, as `SYSTEM`, was invisible to `status` in an
@@ -52,7 +54,10 @@ All notable changes are listed here. The format follows
   run was in progress.
 - A failed prune or check counted as done until the next interval, a week
   by default. It is now retried after `retry_after`, and `status` shows
-  the last success and the failure.
+  the last success and the failure. A successful prune or check is now
+  written in the log too.
+- `config init` printed "Location:" before the default path even with
+  `--config`; it now says "Default location:".
 
 ## [0.1.0] - 2026-11-25
 

@@ -1,5 +1,5 @@
 # Ouroboros configuration
-# Location: C:\ProgramData\Ouroboros\ouroboros.toml
+# Default location: C:\ProgramData\Ouroboros\ouroboros.toml
 # Sizes: B, KB, MB, GB, TB (powers of 1024). Durations: 30m, 6h, 7d.
 # Use single quotes for Windows paths so backslashes are taken literally.
 
