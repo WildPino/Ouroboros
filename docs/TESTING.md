@@ -213,8 +213,13 @@ Administrator PowerShell unless they say otherwise.
    `C:\ProgramData\Ouroboros` and the test repository are still there. The
    message says that some files go at the next restart; restart, and
    `C:\Program Files\Ouroboros` is gone.
-8. **Reinstall, then uninstall everything.** `.\Ouroboros-new.exe install`;
-   the configuration is used again (`ouroboros status`). Uninstall with
+8. **Reinstall, then uninstall everything.** Before restarting after step 7,
+   `.\Ouroboros-new.exe install`. The question says that it replaces the copy
+   already in the program folder, and the final message that the automatic
+   backups are scheduled again. `ouroboros status` shows the configuration
+   used again and the task installed, and
+   `(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').PendingFileRenameOperations`
+   no longer lists anything below `C:\Program Files\Ouroboros`. Uninstall with
    `& 'C:\Program Files\Ouroboros\Ouroboros.exe' uninstall`, ticking "Also
    remove the settings and the saved password" (or answering Yes twice in
    the message boxes), and restart. Nothing may be left:
@@ -231,7 +236,8 @@ Administrator PowerShell unless they say otherwise.
    (`restic -r <repository> snapshots`, with the written-down password).
 9. **Version 0.1.0 installed by hand.** On a machine where version 0.1.0 runs
    from `C:\Program Files\Ouroboros\ouroboros.exe` with its scheduled task,
-   run `.\Ouroboros-new.exe install`. The old `ouroboros.exe` is replaced by
+   run `.\Ouroboros-new.exe install`. The question says that it replaces the
+   copy already in `C:\Program Files\Ouroboros`. The old `ouroboros.exe` is replaced by
    `Ouroboros.exe` (the same name for Windows), the message says that the
    scheduled task now runs the installed command line, and the task XML
    names `bin\ouroboros.exe`. The next scheduled run succeeds

@@ -20,6 +20,7 @@ import (
 	"github.com/WildPino/ouroboros/internal/config"
 	"github.com/WildPino/ouroboros/internal/payload"
 	platform "github.com/WildPino/ouroboros/internal/platform/windows"
+	"github.com/WildPino/ouroboros/internal/secret"
 )
 
 // Paths below ProgramDir, slash-separated as in the payload manifest.
@@ -60,6 +61,9 @@ type InstallResult struct {
 	// TaskUpdated means the existing scheduled task now runs the installed
 	// command line.
 	TaskUpdated bool
+	// TaskCreated means the scheduled task, missing on a machine that was
+	// set up, was created again.
+	TaskCreated bool
 	// Notes are things the user should know; none of them is an error.
 	Notes []string
 }
@@ -248,8 +252,8 @@ func (in *Installer) Install(ctx context.Context) (res InstallResult, err error)
 	}
 	_, hasRestic := in.Payload.Find(resticPath)
 	res.Notes = append(res.Notes, in.setResticPath(hasRestic)...)
-	updated, notes, err := in.updateTask(ctx)
-	res.TaskUpdated = updated
+	updated, created, notes, err := in.updateTask(ctx)
+	res.TaskUpdated, res.TaskCreated = updated, created
 	res.Notes = append(res.Notes, notes...)
 	return res, err
 }
@@ -433,35 +437,60 @@ func (in *Installer) setResticPath(hasRestic bool) []string {
 // updateTask reinstalls an existing scheduled task through the installed
 // command line, so that it runs bin\ouroboros.exe; a task installed by
 // hand from another folder would otherwise keep running the old copy. A
-// paused task stays paused. Setup creates no task that does not exist.
-func (in *Installer) updateTask(ctx context.Context) (updated bool, notes []string, err error) {
+// paused task stays paused.
+//
+// A missing task is created only on a machine that was set up: the
+// configuration and the stored password are where setup keeps them, as an
+// uninstall that keeps the data leaves them, so installing again brings the
+// automatic backups back. Otherwise the first setup creates the task.
+func (in *Installer) updateTask(ctx context.Context) (updated, created bool, notes []string, err error) {
 	st, err := in.TaskState(ctx)
 	if err != nil {
-		return false, nil, fmt.Errorf("the files are installed, but the scheduled task could not be checked: %w", err)
-	}
-	if st == platform.TaskMissing {
-		return false, nil, nil
+		return false, false, nil, fmt.Errorf("the files are installed, but the scheduled task could not be checked: %w", err)
 	}
 	cfg := in.configPath()
-	if _, err := os.Stat(cfg); err != nil {
+	_, cfgErr := os.Stat(cfg)
+	if st == platform.TaskMissing {
+		if _, err := os.Stat(filepath.Join(in.DataDir, secret.FileName)); err != nil || cfgErr != nil {
+			return false, false, nil, nil
+		}
+		msg, warnings := in.installTask(ctx, cfg)
+		if msg != "" {
+			// The program is installed and works; only the schedule is
+			// missing, as it was before.
+			return false, false, []string{"the automatic backups were not scheduled again: " + msg +
+				"; run \"ouroboros install\" as Administrator"}, nil
+		}
+		return false, true, warnings, nil
+	}
+	if cfgErr != nil {
 		// The task may use a configuration elsewhere, which only the user
 		// knows; left as it is, it could run a file this update replaced.
-		return false, nil, fmt.Errorf("the files are installed, but the scheduled task was not updated because there is no configuration at %s: "+
+		return false, false, nil, fmt.Errorf("the files are installed, but the scheduled task was not updated because there is no configuration at %s: "+
 			"run \"ouroboros install --config PATH\" as Administrator with the configuration the task uses", cfg)
 	}
+	msg, warnings := in.installTask(ctx, cfg)
+	if msg != "" {
+		return false, false, nil, fmt.Errorf("the files are installed, but the scheduled task could not be updated: %s", msg)
+	}
+	return true, false, warnings, nil
+}
+
+// installTask runs "ouroboros install" of the installed command line with
+// cfg. It returns why it failed, or "" and the warnings it printed.
+func (in *Installer) installTask(ctx context.Context, cfg string) (failure string, warnings []string) {
 	out, code, err := in.RunCLI(ctx, in.path(cliPath), "install", "--config", cfg, "--json")
 	if err != nil {
-		return false, nil, fmt.Errorf("the files are installed, but the scheduled task could not be updated: %w", err)
+		return err.Error(), nil
 	}
 	r := lastJSONLine(out)
 	if (code != 0 && code != 3) || r.Type != "result" {
-		msg := r.Error.Message
-		if msg == "" {
-			msg = fmt.Sprintf("ouroboros install exited with code %d", code)
+		if r.Error.Message != "" {
+			return r.Error.Message, nil
 		}
-		return false, nil, fmt.Errorf("the files are installed, but the scheduled task could not be updated: %s", msg)
+		return fmt.Sprintf("ouroboros install exited with code %d", code), nil
 	}
-	return true, r.Data.Warnings, nil
+	return "", r.Data.Warnings
 }
 
 // jsonLine is the part of the command line's --json output that setup

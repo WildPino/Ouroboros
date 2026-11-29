@@ -26,6 +26,7 @@ import (
 	"github.com/WildPino/ouroboros/internal/lock"
 	"github.com/WildPino/ouroboros/internal/payload"
 	platform "github.com/WildPino/ouroboros/internal/platform/windows"
+	"github.com/WildPino/ouroboros/internal/secret"
 )
 
 // sleepEnv makes a copy of the test binary wait until it is killed, so
@@ -493,6 +494,35 @@ func TestInstallTaskUpdate(t *testing.T) {
 	e.checkFiles()
 }
 
+// After an uninstall that kept the data, installing again schedules the
+// backups again; without a stored password the machine was never set up.
+func TestInstallRecreatesTask(t *testing.T) {
+	e := newEnv(t)
+	cfg := e.writeConfig(nil)
+	e.sys.cliOut = `{"type":"result","command":"install","data":{"task":"\\Ouroboros\\Tick","paused":false,"warnings":[]}}` + "\n"
+	if res := e.install("v0.2.0"); res.TaskCreated || len(e.sys.cliCalls) != 0 {
+		t.Fatalf("without a password: result %+v, calls %v", res, e.sys.cliCalls)
+	}
+
+	if err := os.WriteFile(filepath.Join(e.tgt.DataDir, secret.FileName), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res := e.install("v0.2.0")
+	want := []string{e.tgt.path(cliPath), "install", "--config", cfg, "--json"}
+	if !res.TaskCreated || res.TaskUpdated || len(e.sys.cliCalls) != 1 || !slices.Equal(e.sys.cliCalls[0], want) {
+		t.Errorf("result %+v, calls %v; want %v", res, e.sys.cliCalls, want)
+	}
+
+	// A failure leaves the program installed and says how to schedule.
+	e.sys.cliOut = `{"type":"error","command":"install","error":{"code":"error","message":"restic not found"}}`
+	e.sys.cliCode = 1
+	res, err := e.installer("v0.2.0").Install(context.Background())
+	if err != nil || res.TaskCreated || len(res.Notes) != 1 || !strings.Contains(res.Notes[0], "restic not found") {
+		t.Errorf("Install = %+v, %v", res, err)
+	}
+	e.checkFiles()
+}
+
 func TestInstallSetsResticPath(t *testing.T) {
 	e := newEnv(t)
 	cfg := e.writeConfig(nil)
@@ -656,6 +686,10 @@ func TestInstallCancelsPendingDeletes(t *testing.T) {
 	other := []string{`\??\C:\Other\a.tmp`, "", `\??\C:\Other\b.tmp`, `\??\C:\Other\c.tmp`}
 	ops := append([]string{`\??\` + strings.ToUpper(app), "", `\??\` + e.tgt.ProgramDir, ""}, other...)
 	ops = append(ops, `\??\`+e.tgt.path("Ouroboros.exe.old"), "")
+	// As Windows 11 writes them, repeated by each uninstall.
+	for range 2 {
+		ops = append(ops, `*1\??\`+app, "", `*1\??\`+e.tgt.ProgramDir, "")
+	}
 	if err := k.SetStringsValue(pendingValue, ops); err != nil {
 		t.Fatal(err)
 	}
@@ -673,6 +707,19 @@ func TestInstallCancelsPendingDeletes(t *testing.T) {
 	e.install("v0.2.0")
 	if _, _, err := k.GetStringsValue(pendingValue); !errors.Is(err, registry.ErrNotExist) {
 		t.Errorf("value still there: %v", err)
+	}
+}
+
+func TestPendingPath(t *testing.T) {
+	for in, want := range map[string]string{
+		`\??\C:\A\b.exe`:    `C:\A\b.exe`,
+		`*1\??\C:\A\b.exe`:  `C:\A\b.exe`,
+		`*12\??\C:\A\b.exe`: `C:\A\b.exe`,
+		`C:\A\b.exe`:        `C:\A\b.exe`,
+	} {
+		if got := pendingPath(in); got != want {
+			t.Errorf("pendingPath(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 

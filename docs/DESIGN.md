@@ -555,6 +555,13 @@ administrator account approved the prompt.
   `C:\ProgramData\Ouroboros`, which keeps a pause. If the task exists and that
   configuration does not, setup ends with an error naming the command to run,
   instead of leaving a task that starts a replaced file.
+- A missing task is created the same way when the configuration and the
+  stored password are both in `C:\ProgramData\Ouroboros`, as an uninstall
+  that keeps them leaves the machine: installing again brings the automatic
+  backups back, and the final message says so. If that fails, the program
+  stays installed and the message names the command to run. Without the
+  password the machine was never set up, and the first setup creates the
+  task.
 - Version 0.1.0, copied by hand to `C:\Program Files\Ouroboros\ouroboros.exe`,
   is the same file name as `Ouroboros.exe` for Windows: it is replaced like
   any update, and its task is pointed at `bin\ouroboros.exe` as above.
@@ -777,7 +784,9 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
      next restart, and says so. No helper copy is started from a temporary
      folder. An installation before that restart removes those marks
      from `PendingFileRenameOperations`, and only those, or stops before
-     replacing any file if it cannot.
+     replacing any file if it cannot. Windows 11 writes these entries with
+     an undocumented `*1` before the `\??\` path; both are ignored when
+     comparing.
 5. The interactive user's known folders. Settled: when a standard user
    approves the UAC prompt with an administrator's credentials, the window
    runs as that administrator, and its own known folders are the

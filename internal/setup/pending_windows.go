@@ -45,7 +45,7 @@ func (in *Installer) cancelPendingDeletes() ([]string, error) {
 	var kept, cancelled []string
 	for i := 0; i < len(ops); i += 2 {
 		src, dst := ops[i], ops[i+1]
-		p := strings.TrimPrefix(src, `\??\`)
+		p := pendingPath(src)
 		if dst == "" && ours[strings.ToLower(filepath.Clean(p))] {
 			cancelled = append(cancelled, p)
 			continue
@@ -64,6 +64,16 @@ func (in *Installer) cancelPendingDeletes() ([]string, error) {
 		return nil, fmt.Errorf("update the pending restart operations: %w", err)
 	}
 	return cancelled, nil
+}
+
+// pendingPath returns the file path of a source in pendingValue. Windows 11
+// writes the sources of MoveFileEx with an undocumented "*1" before \??\,
+// which is dropped with any other digits after the asterisk.
+func pendingPath(src string) string {
+	if strings.HasPrefix(src, "*") {
+		src = strings.TrimLeft(src[1:], "0123456789")
+	}
+	return strings.TrimPrefix(src, `\??\`)
 }
 
 func installedPaths(t Target) []string {

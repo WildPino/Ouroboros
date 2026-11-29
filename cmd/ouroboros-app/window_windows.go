@@ -100,6 +100,9 @@ func runWindow(self string, selfErr error, uninstall bool) (int, error) {
 				if res.TaskUpdated {
 					notes = append(notes, "The scheduled task runs the updated command line.")
 				}
+				if res.TaskCreated {
+					notes = append(notes, "The automatic backups are scheduled again.")
+				}
 				return gui.ChangeResult{RestartNeeded: res.RestartNeeded, Notes: notes}, err
 			},
 			Uninstall: func(ctx context.Context, removeData bool) (gui.ChangeResult, error) {

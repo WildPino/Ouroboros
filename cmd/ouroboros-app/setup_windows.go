@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/sys/windows"
@@ -82,6 +84,14 @@ func runInstall(self string, selfErr error) int {
 	ours, theirs := displayVersion(version), displayVersion(prev)
 	q := fmt.Sprintf("Install Ouroboros %s for all users of this computer?\n\nProgram: %s\nConfiguration and logs: %s",
 		ours, in.ProgramDir, in.DataDir)
+	// Version 0.1.0 copied by hand has no "Installed apps" entry, nor has
+	// an installation whose entry was removed, nor the file an uninstall
+	// leaves until the restart.
+	if _, err := os.Stat(filepath.Join(in.ProgramDir, "ouroboros.exe")); prev == "" && err == nil {
+		q = fmt.Sprintf("Install Ouroboros %s for all users of this computer?\n\n"+
+			"It replaces the copy of Ouroboros already in %s; the configuration and the backups are kept.",
+			ours, in.ProgramDir)
+	}
 	if prev != "" {
 		switch newer, older := setup.Relate(version, prev); {
 		case older:
@@ -112,6 +122,9 @@ func runInstall(self string, selfErr error) int {
 		ours, in.ProgramDir)
 	if res.TaskUpdated {
 		text += "\nThe scheduled task runs the installed command line."
+	}
+	if res.TaskCreated {
+		text += "\nThe automatic backups are scheduled again, with the configuration kept from before."
 	}
 	if res.RestartNeeded {
 		text += "\nSome replaced files are deleted when the computer restarts."
