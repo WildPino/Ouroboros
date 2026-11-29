@@ -77,7 +77,10 @@ jobs:
             if ($in -and $line -notmatch '^\[.+\]: ') { $notes.Add($line) }
           }
           if ($notes.Count -eq 0) { throw "CHANGELOG.md has no section for $version" }
-          ($notes -join "`n").Trim() | Set-Content -Encoding utf8 dist/notes.md
+          # The download page must point to the code signing policy.
+          $policy = "---`n`nCode signing policy, privacy and how releases are built: see the " +
+            "[README](https://github.com/WildPino/Ouroboros#code-signing-policy)."
+          (($notes -join "`n").Trim() + "`n`n" + $policy) | Set-Content -Encoding utf8 dist/notes.md
 
       - name: Create a draft release
         env:
