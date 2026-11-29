@@ -248,7 +248,7 @@ test and by the owner's manual run.
 
 - [x] README, `docs/RESTORE.md`, `docs/TESTING.md` and CHANGELOG for the
       window
-- [ ] Full manual test by the owner on a machine without development tools
+- [x] Full manual test by the owner on a machine without development tools
 - [ ] Tag `v0.2.0`
 
 ## Later
