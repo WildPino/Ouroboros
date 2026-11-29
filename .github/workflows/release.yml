@@ -32,8 +32,13 @@ jobs:
       - name: Test
         run: ./build.ps1 test
 
-      - name: Build the release files
-        run: ./build.ps1 release-snapshot
+      # Three steps, so that ouroboros.exe can be signed before Ouroboros.exe
+      # embeds it, and Ouroboros.exe before the checksums are written.
+      - name: Build the command line
+        run: ./build.ps1 release-cli
+
+      - name: Build Ouroboros.exe and the command line zip
+        run: ./build.ps1 release-app
 
       - name: Check the version in the binary
         run: |
@@ -54,6 +59,9 @@ jobs:
           foreach ($want in @("bin/ouroboros.exe\s+$([regex]::Escape($tag))\s", "restic/restic.exe\s+$([regex]::Escape($restic))\s")) {
             if ($report -notmatch "(?m)^$want.*\sok\s*$") { throw "Ouroboros.exe does not embed $want" }
           }
+
+      - name: Checksums
+        run: ./build.ps1 release-checksums
 
       - name: Release notes from the changelog
         run: |

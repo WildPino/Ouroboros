@@ -12,6 +12,12 @@
       lint              gofmt, go vet and staticcheck.
       release-snapshot  Build the command line zip and Ouroboros.exe, with the
                         pinned restic, and their SHA-256 checksums into dist\.
+                        The same as release-cli, release-app, release-checksums.
+      release-cli       Stage the command line and its documents in
+                        dist\ouroboros_<version>_windows_amd64\.
+      release-app       Zip that folder and build dist\Ouroboros.exe embedding
+                        its ouroboros.exe, so a signed one can replace it first.
+      release-checksums Write dist\checksums.txt, after any signing.
 
 .EXAMPLE
     .\build.ps1 lint test
@@ -19,7 +25,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
-    [ValidateSet('build', 'test', 'race', 'lint', 'release-snapshot')]
+    [ValidateSet('build', 'test', 'race', 'lint', 'release-snapshot', 'release-cli', 'release-app', 'release-checksums')]
     [string[]] $Target = @('lint', 'test', 'build')
 )
 
@@ -209,45 +215,73 @@ function Invoke-Lint {
     Invoke-Native staticcheck @('./...')
 }
 
-function Invoke-ReleaseSnapshot {
+# The release is built in three steps so that a signing service can sign
+# ouroboros.exe before Ouroboros.exe embeds it, and Ouroboros.exe before the
+# checksums are written. Each step finds the previous one's output by the
+# version, so all of them must run on the same commit.
+function Get-ReleaseNames {
     $v = Get-Version
     $name = "ouroboros_${v}_windows_amd64"
-    $stage = Join-Path 'dist' $name
-    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    return [pscustomobject]@{
+        Version = $v
+        Stage   = Join-Path 'dist' $name
+        Cli     = Join-Path (Join-Path 'dist' $name) 'ouroboros.exe'
+        Zip     = Join-Path 'dist' "$name.zip"
+        ZipName = "$name.zip"
+        App     = Join-Path 'dist' 'Ouroboros.exe'
+        Sums    = Join-Path 'dist' 'checksums.txt'
+    }
+}
 
-    $cli = Join-Path $stage 'ouroboros.exe'
-    Invoke-GoBuild -Version $v -Out $cli -Pkg $CliPkg
-    Copy-Item -LiteralPath 'ouroboros.example.toml', 'LICENSE', 'README.md', 'CHANGELOG.md' -Destination $stage
+function Invoke-ReleaseCli {
+    $r = Get-ReleaseNames
+    if (Test-Path -LiteralPath $r.Stage) { Remove-Item -LiteralPath $r.Stage -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $r.Stage | Out-Null
+    Invoke-GoBuild -Version $r.Version -Out $r.Cli -Pkg $CliPkg
+    Copy-Item -LiteralPath 'ouroboros.example.toml', 'LICENSE', 'README.md', 'CHANGELOG.md' -Destination $r.Stage
     # The restore guide must be at hand when the machine that made the
     # backups is not.
-    New-Item -ItemType Directory -Force -Path (Join-Path $stage 'docs') | Out-Null
-    Copy-Item -LiteralPath 'docs/RESTORE.md' -Destination (Join-Path $stage 'docs')
+    New-Item -ItemType Directory -Force -Path (Join-Path $r.Stage 'docs') | Out-Null
+    Copy-Item -LiteralPath 'docs/RESTORE.md' -Destination (Join-Path $r.Stage 'docs')
+    Write-Host "created $($r.Cli)"
+}
 
-    $zip = Join-Path 'dist' "$name.zip"
-    if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
-    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+function Invoke-ReleaseApp {
+    $r = Get-ReleaseNames
+    if (-not (Test-Path -LiteralPath $r.Cli)) { throw "$($r.Cli) is missing; run release-cli first" }
+    # A command line from another commit would be embedded under the wrong
+    # version.
+    $cv = Get-CliVersion $r.Cli
+    if ($cv -ne $r.Version) { throw "$($r.Cli) is version $cv, expected $($r.Version)" }
+    if (Test-Path -LiteralPath $r.Zip) { Remove-Item -LiteralPath $r.Zip -Force }
+    Compress-Archive -Path (Join-Path $r.Stage '*') -DestinationPath $r.Zip
+    Invoke-AppBuild -Version $r.Version -Cli $r.Cli -Out $r.App -Restic (Get-PinnedRestic)
+    Write-Host "created $($r.Zip)"
+    Write-Host "created $($r.App)"
+}
 
-    $appExe = Join-Path 'dist' 'Ouroboros.exe'
-    Invoke-AppBuild -Version $v -Cli $cli -Out $appExe -Restic (Get-PinnedRestic)
-
-    $sums = Join-Path 'dist' 'checksums.txt'
+function Invoke-ReleaseChecksums {
+    $r = Get-ReleaseNames
+    foreach ($f in @($r.App, $r.Zip)) {
+        if (-not (Test-Path -LiteralPath $f)) { throw "$f is missing; run release-app first" }
+    }
     @(
-        "$(Get-Sha256 $appExe)  Ouroboros.exe",
-        "$(Get-Sha256 $zip)  $name.zip"
-    ) | Out-File -LiteralPath $sums -Encoding ascii
-    Write-Host "created $zip"
-    Write-Host "created $appExe"
-    Write-Host "created $sums"
+        "$(Get-Sha256 $r.App)  Ouroboros.exe",
+        "$(Get-Sha256 $r.Zip)  $($r.ZipName)"
+    ) | Out-File -LiteralPath $r.Sums -Encoding ascii
+    Write-Host "created $($r.Sums)"
 }
 
 foreach ($t in $Target) {
     Write-Host "==> $t"
     switch ($t) {
-        'build'            { Invoke-Build }
-        'test'             { Invoke-Test }
-        'race'             { Invoke-Race }
-        'lint'             { Invoke-Lint }
-        'release-snapshot' { Invoke-ReleaseSnapshot }
+        'build'             { Invoke-Build }
+        'test'              { Invoke-Test }
+        'race'              { Invoke-Race }
+        'lint'              { Invoke-Lint }
+        'release-snapshot'  { Invoke-ReleaseCli; Invoke-ReleaseApp; Invoke-ReleaseChecksums }
+        'release-cli'       { Invoke-ReleaseCli }
+        'release-app'       { Invoke-ReleaseApp }
+        'release-checksums' { Invoke-ReleaseChecksums }
     }
 }

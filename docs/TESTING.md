@@ -123,6 +123,11 @@ Each opens a window for a few seconds.
 .\build.ps1 release-snapshot  # dist\: the command line zip, Ouroboros.exe with restic, checksums
 ```
 
+`release-snapshot` is the same as `release-cli release-app
+release-checksums`, the three steps the release workflow runs one by one:
+the command line, then `Ouroboros.exe` embedding it, then the checksums, so
+that each executable can be signed before the next step uses it.
+
 `release-snapshot` downloads the restic release pinned in
 `third_party/restic/restic.json` and stops if its SHA-256 differs. Both
 targets then run `Ouroboros.exe --embedded-versions`, a hidden argument that
