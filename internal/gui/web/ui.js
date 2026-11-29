@@ -97,9 +97,17 @@ export function formatDate(iso) {
 // bar draws a progress bar filled to fraction; the page's security
 // policy refuses style attributes written in the markup.
 export function bar(fraction) {
-  const fill = el("div");
-  fill.style.width = `${Math.max(0, Math.min(1, Number(fraction) || 0)) * 100}%`;
-  return el("div", { class: "bar", role: "progressbar", "aria-valuenow": Math.round((Number(fraction) || 0) * 100) }, fill);
+  const b = el("div", { class: "bar", role: "progressbar" }, el("div"));
+  setBar(b, fraction);
+  return b;
+}
+
+// setBar moves a bar made by bar() in place, for screens that must not be
+// rebuilt on every progress event.
+export function setBar(b, fraction) {
+  const f = Math.max(0, Math.min(1, Number(fraction) || 0));
+  b.firstChild.style.width = `${f * 100}%`;
+  b.setAttribute("aria-valuenow", String(Math.round(f * 100)));
 }
 
 // show replaces the content of root, skipping null parts.

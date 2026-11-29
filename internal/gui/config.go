@@ -144,7 +144,7 @@ func (b *Bridge) checkHandEdited(overwrite bool) error {
 		return err
 	}
 	if hand {
-		return &Error{Code: CodeHandEdited, Message: "The configuration file was edited outside Ouroboros. Saving rewrites it and removes its comments."}
+		return &Error{Code: CodeHandEdited, Message: "The configuration file was edited outside Ouroboros. Saving rewrites it: the settings are kept, the comments and layout added by hand are not."}
 	}
 	return nil
 }

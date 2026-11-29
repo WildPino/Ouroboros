@@ -2,7 +2,7 @@
 
 import { api, onEvent, BridgeError } from "./bridge.js";
 import { text } from "./strings.js";
-import { bar, el, formatBytes, formatCount, formatWhen, isWithin, samePath, show } from "./ui.js";
+import { bar, el, formatBytes, formatCount, formatWhen, isWithin, samePath, setBar, show } from "./ui.js";
 
 let progress = null;
 onEvent("restore", (e) => {
@@ -310,31 +310,31 @@ export function showRestore(root, top, jobs, done) {
     );
   }
 
-  // 6.3 Restoring.
+  // 6.3 Restoring. The screen is built once and progress events change only
+  // its figures: rebuilt on every event, "Stop" would lose the keyboard
+  // focus and be a new element for screen readers each time.
+  let updateProgress = null;
   function renderProgress() {
-    const p = s.progress || {};
-    const stop = el("button", { type: "button", disabled: s.stopped }, text.stop);
+    const meter = bar(0);
+    const percent = el("span", {});
+    const files = el("span", { class: "muted" });
+    const stop = el("button", { type: "button" }, text.stop);
     stop.addEventListener("click", async () => {
       s.stopped = true;
-      renderProgress();
+      stop.disabled = true;
       try {
         await api.stopRestore();
       } catch {
         // The restore ends on its own; its result says what happened.
       }
     });
-    show(
-      root,
-      el("h1", {}, text.restoring),
-      el(
-        "div",
-        { class: "line" },
-        bar(p.percent_done || 0),
-        el("span", {}, `${Math.floor((p.percent_done || 0) * 100)}%`),
-        el("span", { class: "muted" }, p.total_files ? text.filesOf(formatCount(p.files_restored || 0), formatCount(p.total_files)) : text.preparing),
-      ),
-      el("div", { class: "buttons" }, stop),
-    );
+    show(root, el("h1", {}, text.restoring), el("div", { class: "line" }, meter, percent, files), el("div", { class: "buttons" }, stop));
+    updateProgress = (p) => {
+      setBar(meter, p.percent_done || 0);
+      percent.textContent = `${Math.floor((p.percent_done || 0) * 100)}%`;
+      files.textContent = p.total_files ? text.filesOf(formatCount(p.files_restored || 0), formatCount(p.total_files)) : text.preparing;
+    };
+    updateProgress(s.progress || {});
   }
 
   function renderResult(lines, canOpen) {
@@ -355,7 +355,9 @@ export function showRestore(root, top, jobs, done) {
     s.error = "";
     progress = (e) => {
       s.progress = e;
-      renderProgress();
+      if (updateProgress) {
+        updateProgress(e);
+      }
     };
     renderProgress();
     const paths = [...s.selected.keys()];
@@ -378,6 +380,7 @@ export function showRestore(root, top, jobs, done) {
       }
     } finally {
       progress = null;
+      updateProgress = null;
       s.busy = false;
     }
   }

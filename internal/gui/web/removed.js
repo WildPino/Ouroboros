@@ -46,7 +46,8 @@ function showDelete(root, top, name, back) {
     if (s.done) {
       const close = el("button", { type: "button", class: "primary" }, text.close);
       close.addEventListener("click", back);
-      parts.push(el("p", {}, text.deleted(formatCount(s.done.deleted), formatBytes(s.done.freedBytes))));
+      const n = formatCount(s.done.deleted);
+      parts.push(el("p", {}, s.done.freedBytes > 0 ? text.deleted(n, formatBytes(s.done.freedBytes)) : text.deletedNoSpace(n)));
       if (s.done.pinnedKept) {
         parts.push(el("p", { class: "muted" }, text.pinnedKept(s.done.pinnedKept)));
       }

@@ -195,8 +195,9 @@ Opened by "Add backup" or "Edit".
 - An interval written by hand that is not in the list, such as 2 hours, is
   shown as an extra choice and can be kept.
 - When the configuration was edited by hand, the first save shows: "The
-  configuration file was edited outside Ouroboros. Saving rewrites it and
-  removes its comments." with "Save anyway" and "Cancel".
+  configuration file was edited outside Ouroboros. Saving rewrites it: the
+  settings are kept, the comments and layout added by hand are not." with
+  "Save anyway" and "Cancel".
 
 ## 4. Versions of removed backups
 

@@ -124,6 +124,9 @@ export const text = Object.freeze({
   deletingVersions: (done, total) => `Deleting versions: ${done} of ${total}`,
   freeingSpace: "Freeing space. This can take a while.",
   deleted: (n, size) => `${n} ${n === "1" ? "version was" : "versions were"} deleted. The backup drive now has ${size} more free space.`,
+  // The free space is measured on the drive, so a few kilobytes freed can
+  // show as none; saying "0 B more" would look like a failure.
+  deletedNoSpace: (n) => `${n} ${n === "1" ? "version was" : "versions were"} deleted.`,
 
   program: "Program",
   versionLine: (v) => `Version ${v}`,
