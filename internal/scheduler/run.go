@@ -487,7 +487,11 @@ func (r *Runner) maintenance(ctx context.Context, st *state.State, res *Result) 
 		if err != nil {
 			st.CheckFailed = now
 		} else {
-			r.log().Info("repository check done", "read_data", opts.ReadDataSubset)
+			if readData {
+				r.log().Info("repository check done", "read_data", opts.ReadDataSubset)
+			} else {
+				r.log().Info("repository check done")
+			}
 			st.LastCheck, st.CheckFailed = now, time.Time{}
 			if readData {
 				st.LastReadDataCheck = now
