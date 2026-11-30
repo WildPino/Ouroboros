@@ -713,12 +713,11 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
    - `Ouroboros.exe` and `ouroboros.exe` carry a manifest and version
      information; each release is submitted to Microsoft's false-positive
      portal.
-   - In parallel the owner applies to SignPath Foundation for free signing
-     of open source releases (the publisher then shows as "SignPath
-     Foundation"). Whether an executable embedding the unsigned official
-     `restic.exe` is acceptable is asked to SignPath first; if not, setup
-     downloads the official restic release and checks its SHA-256 instead of
-     embedding it.
+   - SignPath Foundation, which signs open source releases for free,
+     declined the first application (2026-11-30) because the project has no
+     public following yet; it can be made again once it has one. Until then
+     releases stay unsigned, and `build.ps1` keeps the separate steps that
+     let each executable be signed before the next step embeds it.
    - A local Microsoft Defender scan found nothing in the prototype window nor
      in a build embedding `restic.exe` (40 MB, 14 MB zipped). A local scan
      does not reproduce a downloaded file's treatment, so the first published
