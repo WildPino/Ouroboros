@@ -33,7 +33,7 @@ func Marshal(c *Config) []byte {
 	w.kv("keep_min_snapshots", integer(s.KeepMinSnapshots), "per job, newest N are never deleted")
 	w.kv("protect_newer_than", str(duration(s.ProtectNewerThan)), "snapshots younger than this are never deleted")
 	w.kv("growth_factor", float(s.GrowthFactor), "safety multiplier on predicted growth")
-	w.kv("first_run_factor", float(s.FirstRunFactor), "multiplier on dry-run size for a job's first backup")
+	w.kv("first_run_factor", float(s.FirstRunFactor), "multiplier on the files' size for a job's first backup")
 	w.kv("prune_headroom", str(s.PruneHeadroom.String()), "space reserved for prune itself (min 1GB)")
 	w.kv("reserve_file_size", str(sizeOrZero(s.ReserveFileSize)), `emergency ballast file; "0" disables`)
 	w.kv("prune_interval", str(duration(s.PruneInterval)), "routine prune when there is no space pressure")

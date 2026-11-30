@@ -68,7 +68,7 @@ func PredictGrowth(history []uint64, factor float64) (uint64, bool) {
 	return scale(slices.Max(recent), factor), true
 }
 
-// FirstRunGrowth scales the dry-run estimate of a job's first backup.
+// FirstRunGrowth scales the estimate of a job's first backup.
 func FirstRunGrowth(estimate uint64, factor float64) uint64 { return scale(estimate, factor) }
 
 func scale(n uint64, factor float64) uint64 {

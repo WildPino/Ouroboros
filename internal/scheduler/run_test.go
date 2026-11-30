@@ -180,7 +180,7 @@ func TestRunFirstAndSecondBackup(t *testing.T) {
 	f := newFixture(t)
 	f.quiet()
 	res := f.run(Options{})
-	// First run of each job: dry-run estimate × first_run_factor (1.0).
+	// First run of each job: estimate × first_run_factor (1.0).
 	f.wantCalls(
 		"estimate docs", "fits 100", "reclaim 100", "backup docs", "reclaim 0",
 		"estimate photos", "fits 100", "reclaim 100", "backup photos", "reclaim 0",

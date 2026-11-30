@@ -129,7 +129,7 @@ func (b *Restic) Init(ctx context.Context) error {
 // Backup creates a snapshot of job. A partial backup (some files unreadable)
 // is not an error: it returns Incomplete and the per-file warnings.
 func (b *Restic) Backup(ctx context.Context, job backend.Job) (backend.BackupResult, error) {
-	args, err := b.backupArgs(job, false)
+	args, err := b.backupArgs(job)
 	if err != nil {
 		return backend.BackupResult{}, err
 	}
@@ -166,7 +166,7 @@ func (b *Restic) Backup(ctx context.Context, job backend.Job) (backend.BackupRes
 	return res, nil
 }
 
-func (b *Restic) backupArgs(job backend.Job, dryRun bool) ([]string, error) {
+func (b *Restic) backupArgs(job backend.Job) ([]string, error) {
 	if len(job.Paths) == 0 {
 		return nil, errors.New("restic backup: no paths")
 	}
@@ -174,9 +174,6 @@ func (b *Restic) backupArgs(job backend.Job, dryRun bool) ([]string, error) {
 		"--host", b.opts.Hostname,
 		"--tag", backend.TagOuroboros,
 		"--tag", backend.JobTag(job.Name),
-	}
-	if dryRun {
-		args = append(args, "--dry-run")
 	}
 	if job.VSS {
 		args = append(args, "--use-fs-snapshot")
@@ -194,36 +191,20 @@ func (b *Restic) backupArgs(job backend.Job, dryRun bool) ([]string, error) {
 	return append(args, job.Paths...), nil
 }
 
-// EstimateBackup runs "restic backup --dry-run" for job and returns the
-// uncompressed size of the data that a real backup would add.
+// EstimateBackup returns an upper bound of the data a first backup of job
+// adds: the size of the files restic would read, from the folder listings
+// alone (DESIGN.md §3.3). "restic backup --dry-run" gives a closer figure
+// but reads every file, which on a large drive takes as long as the backup
+// and is lost if the computer stops before the backup starts.
 func (b *Restic) EstimateBackup(ctx context.Context, job backend.Job) (uint64, error) {
-	args, err := b.backupArgs(job, true)
+	if len(job.Paths) == 0 {
+		return 0, errors.New("restic backup: no paths")
+	}
+	n, err := estimateSize(ctx, job.Paths, job.Exclude, job.ExcludeFile)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("measure the folders to back up: %w", err)
 	}
-	var res backend.BackupResult
-	gotSummary := false
-	_, err = b.run(ctx, call{
-		args:    args,
-		timeout: b.opts.Timeouts.Backup,
-		onLine: func(line []byte) error {
-			ok, err := parseBackupLine(line, &res, nil)
-			gotSummary = gotSummary || ok
-			return err
-		},
-	})
-	// Unreadable files only make the estimate smaller; the estimate is
-	// still usable.
-	if errors.Is(err, ErrIncomplete) && gotSummary {
-		err = nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	if !gotSummary {
-		return 0, errors.New("restic backup --dry-run: finished without a summary")
-	}
-	return res.BytesAdded, nil
+	return n, nil
 }
 
 // Snapshots lists snapshots matching filter, oldest first.

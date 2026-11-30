@@ -142,10 +142,16 @@ will grow.
 
 - History available (≥ 1 previous run of this job): `G = max(packed bytes added
   in the last 10 runs of this job) × growth_factor` (default 1.5).
-- First run of a job: run `restic backup --dry-run --json` and use the reported
-  data size (uncompressed, an upper bound) × `first_run_factor` (default 1.0).
-  If that is larger than what the partition can ever hold, fail early with a
-  clear error instead of deleting history.
+- First run of a job: add up the sizes of the files the backup would read,
+  from the folder listings alone, applying the job's exclude patterns as
+  restic does and following no links or junctions; use that (uncompressed, an
+  upper bound) × `first_run_factor` (default 1.0). If that is larger than what
+  the partition can ever hold, fail early with a clear error instead of
+  deleting history. `restic backup --dry-run` would give a closer figure but
+  reads every file: on a large drive it takes as long as the backup, and is
+  lost when the computer stops before the backup starts. With a negated
+  pattern (`!...`) no pattern is applied, so the estimate stays an upper
+  bound.
 
 ### 3.4 Required free space
 

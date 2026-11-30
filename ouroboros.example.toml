@@ -14,7 +14,7 @@ max_repo_size = ""               # optional hard cap, e.g. "1.5TB"; empty = whol
 keep_min_snapshots = 3           # per job, newest N are never deleted
 protect_newer_than = "24h"       # snapshots younger than this are never deleted
 growth_factor = 1.5              # safety multiplier on predicted growth
-first_run_factor = 1.0           # multiplier on dry-run size for a job's first backup
+first_run_factor = 1.0           # multiplier on the files' size for a job's first backup
 prune_headroom = "2%"            # space reserved for prune itself (min 1GB)
 reserve_file_size = "2GB"        # emergency ballast file; "0" disables
 prune_interval = "7d"            # routine prune when there is no space pressure
