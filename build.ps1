@@ -240,9 +240,9 @@ function Invoke-ReleaseCli {
     Invoke-GoBuild -Version $r.Version -Out $r.Cli -Pkg $CliPkg
     Copy-Item -LiteralPath 'ouroboros.example.toml', 'LICENSE', 'README.md', 'CHANGELOG.md' -Destination $r.Stage
     # The restore guide must be at hand when the machine that made the
-    # backups is not.
+    # backups is not, and the zip is the command line without the window.
     New-Item -ItemType Directory -Force -Path (Join-Path $r.Stage 'docs') | Out-Null
-    Copy-Item -LiteralPath 'docs/RESTORE.md' -Destination (Join-Path $r.Stage 'docs')
+    Copy-Item -LiteralPath 'docs/RESTORE.md', 'docs/COMMAND-LINE.md', 'docs/JSON.md' -Destination (Join-Path $r.Stage 'docs')
     Write-Host "created $($r.Cli)"
 }
 

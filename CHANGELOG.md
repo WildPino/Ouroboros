@@ -14,6 +14,11 @@ All notable changes are listed here. The format follows
   over whenever the computer stopped before the backup. The estimate now
   adds up the file sizes from the folder listings, in minutes.
 
+### Changed
+
+- The README is rewritten around what Ouroboros does for its user, with
+  screenshots; the command line reference moved to `docs/COMMAND-LINE.md`.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 176" width="840" height="176" role="img" aria-labelledby="t d">
+  <title id="t">How Ouroboros uses the backup drive</title>
+  <desc id="d">The backup drive is a row of versions with a margin always kept free. Each new backup adds a version on the right; when space runs short the oldest versions on the left are removed to make room.</desc>
+  <style>
+    text { font: 13px -apple-system, "Segoe UI", system-ui, sans-serif; fill: #8b949e; }
+    .strong { font-weight: 600; }
+    .frame { fill: none; stroke: #8b949e; stroke-opacity: .55; stroke-width: 1.5; }
+    .v { fill: #2f81f7; }
+    .shift { animation: shift 2.6s infinite; }
+    .pulse { fill: none; stroke: #2f81f7; stroke-width: 2; opacity: 0; animation: pulse 2.6s infinite; }
+    @keyframes shift {
+      0%, 62% { transform: translateX(0); animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+      100% { transform: translateX(-48px); }
+    }
+    @keyframes pulse {
+      0% { opacity: 1; }
+      45%, 100% { opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .shift, .pulse { animation: none; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="ramp" x1="24" x2="696" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".12"/>
+      <stop offset=".4" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="1"/>
+    </linearGradient>
+    <mask id="fade" maskUnits="userSpaceOnUse" x="0" y="0" width="840" height="176">
+      <rect x="24" y="56" width="672" height="80" fill="url(#ramp)"/>
+    </mask>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#8b949e" stroke-opacity=".5" stroke-width="2"/>
+    </pattern>
+  </defs>
+
+  <text x="14" y="40" class="strong">Backup drive</text>
+  <rect class="frame" x="14" y="56" width="812" height="80" rx="10"/>
+
+  <g mask="url(#fade)">
+    <g class="shift">
+      <rect class="v" x="24" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="72" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="120" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="168" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="216" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="264" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="312" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="360" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="408" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="456" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="504" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="552" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="600" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="648" y="66" width="40" height="60" rx="6"/>
+      <rect class="v" x="696" y="66" width="40" height="60" rx="6"/>
+    </g>
+  </g>
+  <rect class="pulse" x="644" y="62" width="48" height="68" rx="8"/>
+
+  <rect x="704" y="66" width="112" height="60" rx="6" fill="url(#hatch)"/>
+
+  <text x="24" y="160">&#8592; the oldest versions make room</text>
+  <text x="688" y="160" text-anchor="end">newest &#8594;</text>
+  <text x="760" y="160" text-anchor="middle">always kept free</text>
+</svg>
