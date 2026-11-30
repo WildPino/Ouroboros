@@ -4,7 +4,7 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.1] - 2026-11-30
 
 ### Fixed
 
@@ -111,5 +111,6 @@ First release.
 - Documentation: restore guide, with Ouroboros and with plain restic, and test
   procedures, including a disk-full test on a virtual disk.
 
+[0.2.1]: https://github.com/WildPino/Ouroboros/releases/tag/v0.2.1
 [0.2.0]: https://github.com/WildPino/Ouroboros/releases/tag/v0.2.0
 [0.1.0]: https://github.com/WildPino/Ouroboros/releases/tag/v0.1.0
