@@ -48,6 +48,10 @@ type Space struct {
 	PruneHeadroom    Size     `toml:"prune_headroom"`
 	ReserveFileSize  Size     `toml:"reserve_file_size"`
 	PruneInterval    Duration `toml:"prune_interval"`
+	// SurgeFactor and SurgeMin define an unusual backup (DESIGN.md §3.10);
+	// SurgeFactor 0 disables the check.
+	SurgeFactor float64 `toml:"surge_factor"`
+	SurgeMin    Size    `toml:"surge_min"`
 }
 
 // Retention is the optional time-based thinning (DESIGN.md §3.7).
@@ -133,6 +137,8 @@ func Default() Config {
 			PruneHeadroom:    Percent(2),
 			ReserveFileSize:  Bytes(2 << 30),
 			PruneInterval:    Duration(7 * day),
+			SurgeFactor:      10,
+			SurgeMin:         Percent(1),
 		},
 		Schedule: Schedule{
 			Tick:       Duration(15 * time.Minute),

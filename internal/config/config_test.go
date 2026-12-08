@@ -235,6 +235,11 @@ func TestValidate(t *testing.T) {
 		{"reserve_file_size disabled", func(c *Config) { c.Space.ReserveFileSize = Bytes(0) }, ""},
 		{"prune_interval zero", func(c *Config) { c.Space.PruneInterval = 0 }, "space.prune_interval"},
 		{"protect_newer_than zero", func(c *Config) { c.Space.ProtectNewerThan = 0 }, ""},
+		{"surge_factor off", func(c *Config) { c.Space.SurgeFactor = 0 }, ""},
+		{"surge_factor below 2", func(c *Config) { c.Space.SurgeFactor = 1.5 }, "space.surge_factor must be 0 (off) or at least 2"},
+		{"surge_factor negative", func(c *Config) { c.Space.SurgeFactor = -1 }, "space.surge_factor"},
+		{"surge_min absolute", func(c *Config) { c.Space.SurgeMin = Bytes(50 << 30) }, ""},
+		{"surge_min 100%", func(c *Config) { c.Space.SurgeMin = Percent(100) }, "space.surge_min must be below 100%"},
 
 		// retention
 		{"retention negative", func(c *Config) { c.Retention.KeepWeekly = -1 }, "retention.keep_weekly"},

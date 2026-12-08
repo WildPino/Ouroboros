@@ -80,6 +80,10 @@ func (c *Config) Validate() error {
 		p.add("space.reserve_file_size must be an absolute size, not a percentage")
 	}
 	p.positive("space.prune_interval", s.PruneInterval)
+	if f := s.SurgeFactor; f != 0 && f < 2 {
+		p.add("space.surge_factor must be 0 (off) or at least 2")
+	}
+	p.percentBelow100("space.surge_min", s.SurgeMin)
 
 	// [retention]
 	r := c.Retention

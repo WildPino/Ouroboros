@@ -25,6 +25,9 @@ const (
 	// exitCannotReclaim: a backup was skipped because not enough space
 	// could be freed without touching protected snapshots.
 	exitCannotReclaim = 4
+	// exitOnHold: automatic deletion is stopped after an unusual backup
+	// until an administrator releases it (DESIGN.md §3.10).
+	exitOnHold = 5
 )
 
 // codedError carries a specific exit code. A nil err with a code means the

@@ -54,6 +54,8 @@ func TestMarshalRoundTrip(t *testing.T) {
 		`paths = ['C:\Users\me\Documents', 'D:\Projects', "C:\\Users\\me\\Bob's files", "C:\\tab\u0009here", 'C:\quote"d']`,
 		`max_repo_size = '1536GB'`,
 		`prune_interval = '7d'`,
+		`surge_factor = 10.0`,
+		`surge_min = '1%'`,
 	} {
 		if !strings.Contains(string(data), want+"\n") && !strings.Contains(string(data), want+" ") {
 			t.Errorf("output lacks %q:\n%s", want, data)

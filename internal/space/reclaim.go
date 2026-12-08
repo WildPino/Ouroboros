@@ -17,6 +17,22 @@ const maxBatch = 16
 // is still not met. Protected snapshots are never deleted to make room.
 var ErrCannotReclaim = errors.New("cannot reclaim enough space")
 
+// ErrOnHold means room was needed while automatic deletion is stopped after
+// an unusual backup (DESIGN.md §3.10).
+var ErrOnHold = errors.New("automatic deletion of old versions is on hold after an unusual backup")
+
+// OnHoldError details an ErrOnHold.
+type OnHoldError struct {
+	Missing uint64 // bytes of free space missing
+}
+
+func (e *OnHoldError) Error() string {
+	return fmt.Sprintf("%v: %d bytes of free space are missing", ErrOnHold, e.Missing)
+}
+
+// Is makes errors.Is(err, ErrOnHold) true.
+func (e *OnHoldError) Is(target error) bool { return target == ErrOnHold }
+
 // CannotReclaimError details an ErrCannotReclaim.
 type CannotReclaimError struct {
 	Freed   uint64 // bytes freed before giving up
@@ -53,6 +69,10 @@ type Reclaimer struct {
 	Ballast     Ballast
 	BallastSize uint64 // 0 = ballast disabled
 	Log         *slog.Logger
+
+	// Hold stops every automatic deletion of snapshots: reclaim only
+	// prunes and retention does nothing (DESIGN.md §3.10).
+	Hold bool
 
 	// prunePending is set when snapshots were forgotten without a prune
 	// afterwards, so their space is not free yet.
@@ -171,6 +191,12 @@ func (r *Reclaimer) reclaim(ctx context.Context, growth uint64, ballastGone bool
 		if missing, over := g.shortfall(m.usage.Free, m.repoSize); missing == 0 && !over {
 			return rep, nil
 		}
+	}
+
+	if r.Hold {
+		missing, _ := g.shortfall(rep.FreeAfter, m.repoSize)
+		r.log().Info("deletions on hold, not forgetting snapshots", "free", rep.FreeAfter, "need", g.needFree)
+		return rep, &OnHoldError{Missing: missing}
 	}
 
 	sel, err := r.selection(ctx)
@@ -320,6 +346,12 @@ type PlanReport struct {
 	OverMaxRepoSize bool
 	Selection       Selection
 }
+
+// SetHold turns the deletion hold on or off.
+func (r *Reclaimer) SetHold(on bool) { r.Hold = on }
+
+// Unusual applies Targets.Unusual.
+func (r *Reclaimer) Unusual(added, typical uint64) bool { return r.Targets.Unusual(added, typical) }
 
 // FreeSpace returns the free bytes on the repository partition.
 func (r *Reclaimer) FreeSpace() (uint64, error) {

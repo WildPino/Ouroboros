@@ -2,10 +2,13 @@ package scheduler
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,6 +39,11 @@ type Space interface {
 	FreeSpace() (uint64, error)
 	RecoverFromFullDisk(ctx context.Context, predicted uint64) (space.Report, error)
 	RoutinePrune(ctx context.Context, maxUnused string) (space.Report, error)
+	// SetHold stops or allows automatic deletion (DESIGN.md §3.10).
+	SetHold(on bool)
+	// Unusual reports whether a backup that added bytes is unusual for a
+	// job whose usual growth is typical.
+	Unusual(added, typical uint64) bool
 }
 
 var _ Space = (*space.Reclaimer)(nil)
@@ -106,6 +114,10 @@ type Options struct {
 	Force bool
 }
 
+// ErrUnusualGrowth means a backup filled the disk after writing far more
+// than usual; it was stopped and not retried (DESIGN.md §3.10).
+var ErrUnusualGrowth = errors.New("unusual growth")
+
 // JobResult is the outcome of one job.
 type JobResult struct {
 	Job       string
@@ -113,6 +125,9 @@ type JobResult struct {
 	Backup    backend.BackupResult // valid when Err is nil
 	Err       error
 	Warnings  []string
+	// Hold is set when this backup was unusual and stopped automatic
+	// deletion.
+	Hold *state.Hold
 }
 
 // Result is the outcome of a run.
@@ -122,6 +137,8 @@ type Result struct {
 	Errors []error
 	// Warnings are problems that did not stop anything.
 	Warnings []string
+	// Hold is the deletion hold in force at the end of the run, if any.
+	Hold *state.Hold
 }
 
 // CannotReclaim reports whether some job was skipped for lack of space.
@@ -135,13 +152,14 @@ func (r Result) CannotReclaim() bool {
 }
 
 // Failed reports whether anything failed for a reason other than lack of
-// space.
+// space or the deletion hold.
 func (r Result) Failed() bool {
 	if len(r.Errors) > 0 {
 		return true
 	}
 	for _, j := range r.Jobs {
-		if j.Err != nil && !errors.Is(j.Err, space.ErrCannotReclaim) {
+		if j.Err != nil && !errors.Is(j.Err, space.ErrCannotReclaim) &&
+			!errors.Is(j.Err, space.ErrOnHold) && !errors.Is(j.Err, ErrUnusualGrowth) {
 			return true
 		}
 	}
@@ -181,6 +199,7 @@ func (r *Runner) Run(ctx context.Context, opts Options) (Result, error) {
 		r.log().Warn("state file unreadable, starting from an empty state", "err", err)
 		res.Warnings = append(res.Warnings, fmt.Sprintf("state file unreadable, starting from an empty state: %v", err))
 	}
+	r.Space.SetHold(st.Hold != nil)
 	history, skipped, err := state.ReadHistory(r.HistoryPath)
 	if err != nil {
 		return res, fmt.Errorf("read history: %w", err)
@@ -203,10 +222,12 @@ func (r *Runner) Run(ctx context.Context, opts Options) (Result, error) {
 		}
 		jr, err := r.runJob(ctx, &st, history, job)
 		res.Jobs = append(res.Jobs, jr)
+		res.Hold = st.Hold
 		if err != nil {
 			return res, err
 		}
 	}
+	res.Hold = st.Hold
 	if opts.Job == "" && ctx.Err() == nil {
 		if err := r.maintenance(ctx, &st, &res); err != nil {
 			return res, err
@@ -273,9 +294,19 @@ func (r *Runner) runJob(ctx context.Context, st *state.State, history []state.Re
 	}
 
 	log.Info("job started")
-	attempted, err := r.backupJob(ctx, job, history, &jr)
+	jh := historyOf(history, job)
+	attempted, err := r.backupJob(ctx, job, jh, &jr)
 	end := r.Clock.Now()
-	rec := state.Record{Kind: state.KindBackup, Job: job.Name, PredictedGrowth: jr.Predicted}
+	rec := state.Record{Kind: state.KindBackup, Job: job.Name, PredictedGrowth: jr.Predicted, Sources: jh.sources, Unusual: jr.Hold != nil}
+	if jr.Hold != nil {
+		log.Error("unusual growth: automatic deletion of old versions is stopped until an administrator releases it",
+			"added", jr.Hold.AddedBytes, "typical", jr.Hold.TypicalBytes, "snapshot", jr.Hold.SnapshotID)
+		if st.Hold == nil {
+			// The first hold is kept: it dates the earliest suspicious
+			// backup, before which the versions are known to be good.
+			st.Hold = jr.Hold
+		}
+	}
 	if err != nil {
 		jr.Err = err
 		js.LastError = err.Error()
@@ -309,7 +340,12 @@ func (r *Runner) runJob(ctx context.Context, st *state.State, history []state.Re
 		start := r.Clock.Now()
 		rep, err := r.Space.Reclaim(ctx, 0)
 		r.recordReclaim(rep, start, err)
-		if err != nil {
+		switch {
+		case errors.Is(err, space.ErrOnHold):
+			// Free space may stay below min_free during a hold; the hold
+			// itself is the problem reported.
+			log.Info("post-backup space check: free space below the target during the deletion hold")
+		case err != nil:
 			jr.Warnings = append(jr.Warnings, fmt.Sprintf("post-backup space check: %v", err))
 			log.Warn("post-backup space check failed", "err", err)
 		}
@@ -317,9 +353,66 @@ func (r *Runner) runJob(ctx context.Context, st *state.State, history []state.Re
 	return jr, nil
 }
 
+// jobHistory is what the history says about the next backup of a job.
+type jobHistory struct {
+	sources string
+	// first: no successful backup yet; its growth is estimated from the
+	// files. changed: the sources differ from the last backup's.
+	first, changed bool
+	regular        []uint64
+}
+
+// checksSurge reports whether the next backup can be unusual: a first
+// backup, or the first after a change of sources, reads everything new.
+func (h jobHistory) checksSurge() bool { return !h.first && !h.changed }
+
+func historyOf(history []state.Record, job config.Job) jobHistory {
+	runs := state.BackupRuns(history, job.Name)
+	h := jobHistory{sources: SourcesFingerprint(job), first: len(runs) == 0, regular: state.RegularGrowth(runs)}
+	if !h.first {
+		h.changed = state.SourcesChanged(runs[len(runs)-1].Sources, h.sources)
+	}
+	return h
+}
+
+// SourcesFingerprint identifies a job's paths, excludes and exclude file,
+// ignoring order and letter case.
+func SourcesFingerprint(job config.Job) string {
+	norm := func(list []string) []string {
+		out := make([]string, len(list))
+		for i, s := range list {
+			out[i] = strings.ToLower(strings.TrimSpace(s))
+		}
+		slices.Sort(out)
+		return out
+	}
+	h := sha256.New()
+	for _, part := range [][]string{norm(job.Paths), norm(job.Exclude), norm([]string{job.ExcludeFile})} {
+		for _, s := range part {
+			h.Write([]byte(s))
+			h.Write([]byte{0})
+		}
+		h.Write([]byte{1})
+	}
+	return hex.EncodeToString(h.Sum(nil)[:12])
+}
+
+// PredictNext returns the growth predicted for the next backup of job from
+// the history alone, and false for the job's first backup, which is
+// estimated from the files (DESIGN.md §3.3).
+func PredictNext(history []state.Record, job config.Job, factor float64) (uint64, bool) {
+	h := historyOf(history, job)
+	if h.first {
+		return 0, false
+	}
+	g, _ := space.PredictGrowth(h.regular, factor)
+	return g, true
+}
+
 // backupJob predicts growth, makes room and backs up, retrying once after a
-// full disk (DESIGN.md §3.9). attempted reports whether restic backup ran.
-func (r *Runner) backupJob(ctx context.Context, job config.Job, history []state.Record, jr *JobResult) (attempted bool, err error) {
+// full disk (DESIGN.md §3.9). An unusual backup sets jr.Hold (§3.10).
+// attempted reports whether restic backup ran.
+func (r *Runner) backupJob(ctx context.Context, job config.Job, jh jobHistory, jr *JobResult) (attempted bool, err error) {
 	bj := backend.Job{Name: job.Name, Paths: job.Paths, Exclude: job.Exclude, ExcludeFile: job.ExcludeFile, VSS: job.UseVSS()}
 	if r.Progress != nil {
 		bj.Progress = func(p backend.BackupProgress) {
@@ -328,7 +421,7 @@ func (r *Runner) backupJob(ctx context.Context, job config.Job, history []state.
 	}
 	r.report(Progress{Phase: PhasePrepare, Job: job.Name})
 
-	predicted, err := r.predict(ctx, bj, history)
+	predicted, err := r.predict(ctx, bj, jh)
 	if err != nil {
 		return false, err
 	}
@@ -343,12 +436,27 @@ func (r *Runner) backupJob(ctx context.Context, job config.Job, history []state.
 		return false, fmt.Errorf("make room for the backup: %w", err)
 	}
 
+	typical := space.Typical(jh.regular)
+	freeBefore, freeErr := r.Space.FreeSpace()
 	r.report(Progress{Phase: PhaseBackup, Job: job.Name})
 	res, err := r.watchedBackup(ctx, bj)
 	if err != nil && ctx.Err() == nil {
 		full := errors.Is(err, errStalled)
 		if !full {
 			full, _ = r.Space.DiskFull()
+		}
+		if full && jh.checksSurge() && freeErr == nil {
+			// The disk filled during the backup: if it had written far more
+			// than usual, no old snapshot is forgotten to make room for it.
+			if now, ferr := r.Space.FreeSpace(); ferr == nil && freeBefore > now && r.Space.Unusual(freeBefore-now, typical) {
+				jr.Hold = &state.Hold{Job: job.Name, Since: r.Clock.Now(), AddedBytes: freeBefore - now, TypicalBytes: typical}
+				r.Space.SetHold(true)
+				start := r.Clock.Now()
+				rep, rerr := r.Space.RecoverFromFullDisk(ctx, predicted)
+				r.recordReclaim(rep, start, rerr)
+				return true, fmt.Errorf("%w: the backup filled the disk after writing %d bytes, usually %d; it was stopped: %w",
+					ErrUnusualGrowth, freeBefore-now, typical, err)
+			}
 		}
 		if full {
 			r.log().Warn("backup failed on a full disk, recovering", "job", job.Name, "err", err)
@@ -366,6 +474,11 @@ func (r *Runner) backupJob(ctx context.Context, job config.Job, history []state.
 		return true, fmt.Errorf("backup: %w", err)
 	}
 	jr.Backup = res
+	if jh.checksSurge() && r.Space.Unusual(res.BytesAddedPacked, typical) {
+		jr.Hold = &state.Hold{Job: job.Name, Since: r.Clock.Now(), SnapshotID: res.SnapshotID,
+			AddedBytes: res.BytesAddedPacked, TypicalBytes: typical}
+		r.Space.SetHold(true)
+	}
 	return true, nil
 }
 
@@ -433,10 +546,13 @@ func (r *Runner) watchFreeSpace(ctx context.Context) bool {
 	}
 }
 
-// predict estimates the growth of the next backup of job (DESIGN.md §3.3).
-func (r *Runner) predict(ctx context.Context, job backend.Job, history []state.Record) (uint64, error) {
+// predict estimates the growth of the next backup of job (DESIGN.md §3.3):
+// from the regular runs, 0 without any, and from the files for the first
+// backup.
+func (r *Runner) predict(ctx context.Context, job backend.Job, jh jobHistory) (uint64, error) {
 	s := r.Config.Space
-	if g, ok := space.PredictGrowth(state.BackupGrowth(history, job.Name), s.GrowthFactor); ok {
+	if !jh.first {
+		g, _ := space.PredictGrowth(jh.regular, s.GrowthFactor)
 		return g, nil
 	}
 	est, err := r.Backend.EstimateBackup(ctx, job)
@@ -508,6 +624,11 @@ func (r *Runner) maintenance(ctx context.Context, st *state.State, res *Result) 
 }
 
 func (r *Runner) recordReclaim(rep space.Report, start time.Time, err error) {
+	if errors.Is(err, space.ErrOnHold) {
+		// Not a failure of the reclaim: it did what the hold allows, and
+		// the hold is reported on its own.
+		err = nil
+	}
 	if err == nil && len(rep.Forgotten) == 0 && rep.Prunes == 0 {
 		return
 	}

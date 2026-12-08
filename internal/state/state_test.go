@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -98,8 +99,8 @@ func TestHistory(t *testing.T) {
 	if len(recs) != 5 || skipped != 1 {
 		t.Fatalf("records %d skipped %d", len(recs), skipped)
 	}
-	if got := BackupGrowth(recs, "docs"); !slices.Equal(got, []uint64{100, 300}) {
-		t.Fatalf("growth %v", got)
+	if got := BackupRuns(recs, "docs"); len(got) != 2 || got[0].AddedPacked != 100 || got[1].AddedPacked != 300 {
+		t.Fatalf("runs %+v", got)
 	}
 
 	// Appending after a truncated line still produces readable records.
@@ -133,5 +134,64 @@ func TestProgressFile(t *testing.T) {
 	}
 	if _, ok, _ := LoadProgress(path); ok {
 		t.Fatal("file still there")
+	}
+}
+
+func TestBackupRuns(t *testing.T) {
+	b := func(job string, ok bool, added uint64, sources string, unusual bool) Record {
+		return Record{Time: t0, Kind: KindBackup, Job: job, OK: ok, BytesAddedPacked: added, Sources: sources, Unusual: unusual}
+	}
+	recs := []Record{
+		b("docs", true, 1000, "", false), // first, written before fingerprints
+		b("docs", true, 10, "a", false),  // legacy before: unchanged
+		b("photos", true, 7, "p", false),
+		b("docs", false, 900, "a", true), // failed: not a run
+		b("docs", true, 12, "a", false),
+		b("docs", true, 500, "a", true),  // unusual
+		b("docs", true, 400, "b", false), // sources changed
+		b("docs", true, 9, "b", false),
+		{Time: t0, Kind: KindReclaim, OK: true},
+	}
+	runs := BackupRuns(recs, "docs")
+	var first, unusual []bool
+	for _, r := range runs {
+		first, unusual = append(first, r.First), append(unusual, r.Unusual)
+	}
+	if !slices.Equal(first, []bool{true, false, false, false, true, false}) ||
+		!slices.Equal(unusual, []bool{false, false, false, true, false, false}) {
+		t.Fatalf("first %v unusual %v", first, unusual)
+	}
+	if got := RegularGrowth(runs); !slices.Equal(got, []uint64{10, 12, 9}) {
+		t.Fatalf("regular %v", got)
+	}
+	if RegularGrowth(nil) != nil || BackupRuns(nil, "docs") != nil {
+		t.Fatal("empty history")
+	}
+	for _, tt := range []struct {
+		before, after string
+		want          bool
+	}{{"", "", false}, {"", "a", false}, {"a", "", false}, {"a", "a", false}, {"a", "b", true}} {
+		if got := SourcesChanged(tt.before, tt.after); got != tt.want {
+			t.Errorf("SourcesChanged(%q, %q) = %v", tt.before, tt.after, got)
+		}
+	}
+}
+
+func TestHoldRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), StateFile)
+	h := &Hold{Job: "docs", Since: t0, SnapshotID: "abc", AddedBytes: 5 << 30, TypicalBytes: 1 << 20}
+	if err := Save(path, State{Jobs: map[string]JobState{}, Hold: h}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Load(path)
+	if err != nil || st.Hold == nil || *st.Hold != *h {
+		t.Fatalf("hold %+v, %v", st.Hold, err)
+	}
+	if err := Save(path, State{Jobs: map[string]JobState{}}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	if strings.Contains(string(data), "hold") {
+		t.Fatalf("no hold written as %s", data)
 	}
 }

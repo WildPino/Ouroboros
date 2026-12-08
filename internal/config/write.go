@@ -37,6 +37,8 @@ func Marshal(c *Config) []byte {
 	w.kv("prune_headroom", str(s.PruneHeadroom.String()), "space reserved for prune itself (min 1GB)")
 	w.kv("reserve_file_size", str(sizeOrZero(s.ReserveFileSize)), `emergency ballast file; "0" disables`)
 	w.kv("prune_interval", str(duration(s.PruneInterval)), "routine prune when there is no space pressure")
+	w.kv("surge_factor", float(s.SurgeFactor), "a backup adding this many times the usual stops automatic deletion; 0 = off")
+	w.kv("surge_min", str(s.SurgeMin.String()), `...and only if it adds at least this much ("50GB" or "1%")`)
 	w.line("")
 	r := c.Retention
 	w.line("# Optional time-based thinning, applied before capacity checks.")

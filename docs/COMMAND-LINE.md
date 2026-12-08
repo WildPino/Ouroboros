@@ -82,6 +82,7 @@ vss = true
 | `ouroboros restore SNAPSHOT --original --include PATH...` | Put chosen files and folders back where they were, replacing current ones |
 | `ouroboros reclaim --dry-run` | Show what would be deleted to reach the target free space |
 | `ouroboros forget-job NAME --dry-run` / `--confirm NAME` | List, then delete, the backups of a job removed from the configuration |
+| `ouroboros release-hold [--dry-run]` | Allow automatic deletion again after an unusual backup (see below) |
 | `ouroboros pin SNAPSHOT` / `unpin` | Protect a snapshot from automatic deletion |
 | `ouroboros check [--read-data PERCENT]` | Verify repository integrity |
 | `ouroboros install` / `uninstall` | Register or remove the scheduled task |
@@ -107,4 +108,21 @@ Restoring, with Ouroboros or with plain restic, is described in
 [RESTORE.md](RESTORE.md).
 
 Exit codes: `0` success, `1` error, `2` configuration error, `3` completed with
-warnings, `4` a backup was skipped because not enough space could be freed.
+warnings, `4` a backup was skipped because not enough space could be freed,
+`5` automatic deletion is on hold after an unusual backup.
+
+## Unusual backups
+
+A backup that adds far more than usual, by default more than 10 times the
+largest of the job's last 10 backups and more than 1% of the backup drive,
+stops every automatic deletion of old versions. Files damaged or encrypted
+by malware look like this, and so does a large legitimate change, such as a
+new folder of photos. Backups go on while there is room; `status` and the
+window show the hold, and the error goes to the Event Log.
+
+If the change was not expected, restore the files from a version made before
+it. If it was, `ouroboros release-hold` allows deletion again;
+`release-hold --dry-run` shows what would be deleted now. A job's first
+backup, and the first one after its folders or excludes change, are never
+unusual. `surge_factor` and `surge_min` in `[space]` set the threshold;
+`surge_factor = 0` turns the check off.

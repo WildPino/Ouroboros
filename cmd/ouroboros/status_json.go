@@ -17,9 +17,11 @@ type statusOut struct {
 	Running     *bool           `json:"running"`
 	Progress    *state.Progress `json:"progress"`
 	Maintenance maintenanceOut  `json:"maintenance"`
-	Jobs        []jobOut        `json:"jobs"`
-	Recent      []recordOut     `json:"recent_problems"`
-	Problems    []string        `json:"problems"`
+	// Hold is the deletion hold after an unusual backup, null without one.
+	Hold     *holdOut    `json:"hold"`
+	Jobs     []jobOut    `json:"jobs"`
+	Recent   []recordOut `json:"recent_problems"`
+	Problems []string    `json:"problems"`
 }
 
 type repositoryOut struct {
@@ -79,6 +81,7 @@ type recordOut struct {
 	OK       bool      `json:"ok"`
 	Error    string    `json:"error,omitempty"`
 	Warnings int       `json:"warnings,omitempty"`
+	Unusual  bool      `json:"unusual,omitempty"`
 }
 
 func statusJSON(r statusReport) statusOut {
@@ -92,6 +95,7 @@ func statusJSON(r statusReport) statusOut {
 			PruneFailed:       timeOrNil(r.st.PruneFailed),
 			CheckFailed:       timeOrNil(r.st.CheckFailed),
 		},
+		Hold:     holdJSON(r.st.Hold),
 		Jobs:     []jobOut{},
 		Recent:   []recordOut{},
 		Problems: append([]string{}, r.problems...),
@@ -152,7 +156,7 @@ func statusJSON(r statusReport) statusOut {
 }
 
 func recordJSON(r state.Record) recordOut {
-	return recordOut{Time: r.Time.UTC(), Kind: r.Kind, Job: r.Job, OK: r.OK, Error: r.Error, Warnings: r.Warnings}
+	return recordOut{Time: r.Time.UTC(), Kind: r.Kind, Job: r.Job, OK: r.OK, Error: r.Error, Warnings: r.Warnings, Unusual: r.Unusual}
 }
 
 func ptr[T any](v T) *T { return &v }

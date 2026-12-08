@@ -40,6 +40,8 @@ func TestStatus(t *testing.T) {
 	if err := state.Save(filepath.Join(c.dir, state.StateFile), st); err != nil {
 		t.Fatal(err)
 	}
+	// The first backup does not count for the prediction.
+	state.Append(filepath.Join(c.dir, state.HistoryFile), state.Record{Kind: state.KindBackup, Job: "docs", OK: true, BytesAddedPacked: 5 << 30})
 	state.Append(filepath.Join(c.dir, state.HistoryFile), state.Record{Kind: state.KindBackup, Job: "docs", OK: true, BytesAddedPacked: 100 << 20})
 
 	if err := runStatus(context.Background(), c.opts, statusOptions{}, d); err != nil {

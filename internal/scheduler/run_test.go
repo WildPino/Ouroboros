@@ -43,6 +43,9 @@ type world struct {
 	recoverErr   error
 	retentionErr error
 	pruneErr     error
+
+	targets space.Targets // for Unusual
+	hold    bool
 }
 
 func (w *world) log(format string, a ...any) { w.calls = append(w.calls, fmt.Sprintf(format, a...)) }
@@ -107,6 +110,10 @@ func (w *world) RecoverFromFullDisk(ctx context.Context, predicted uint64) (spac
 	return space.Report{Prunes: 1}, w.recoverErr
 }
 
+func (w *world) SetHold(on bool) { w.hold = on }
+
+func (w *world) Unusual(added, typical uint64) bool { return w.targets.Unusual(added, typical) }
+
 func (w *world) RoutinePrune(ctx context.Context, maxUnused string) (space.Report, error) {
 	w.log("prune %s", maxUnused)
 	return space.Report{Prunes: 1}, w.pruneErr
@@ -126,7 +133,8 @@ func newFixture(t *testing.T) *fixture {
 		{Name: "photos", Paths: []string{`C:\photos`}, Interval: config.Duration(24 * time.Hour)},
 	}
 	dir := t.TempDir()
-	w := &world{clock: &clock{now: t0}, reclaimErr: map[uint64]error{}, added: 10 * MB, estimate: 100 * MB}
+	w := &world{clock: &clock{now: t0}, reclaimErr: map[uint64]error{}, added: 10 * MB, estimate: 100 * MB,
+		targets: space.Targets{SurgeFactor: 10, SurgeMin: 50 * MB}}
 	return &fixture{t: t, w: w, runner: &Runner{
 		Config: &cfg, Backend: w, Space: w, Clock: w.clock,
 		StatePath:   filepath.Join(dir, state.StateFile),
@@ -201,7 +209,14 @@ func TestRunFirstAndSecondBackup(t *testing.T) {
 	f.run(Options{})
 	f.wantCalls()
 
-	// Six hours later only docs is due, predicted from history: 10 MB × 1.5.
+	// Six hours later only docs is due. The first backup says nothing about
+	// the usual growth, so only the margins are reserved.
+	f.w.clock.now = f.w.clock.now.Add(6 * time.Hour)
+	f.quiet()
+	f.run(Options{})
+	f.wantCalls("fits 0", "reclaim 0", "backup docs", "reclaim 0")
+
+	// From the third backup on, the regular runs predict: 10 MB × 1.5.
 	f.w.clock.now = f.w.clock.now.Add(6 * time.Hour)
 	f.quiet()
 	f.run(Options{})
@@ -426,7 +441,7 @@ func TestRunSelectedJob(t *testing.T) {
 	f.run(Options{Job: "photos"})
 	f.wantCalls()
 	f.run(Options{Job: "photos", Force: true})
-	f.wantCalls("fits 15", "reclaim 15", "backup photos", "reclaim 0")
+	f.wantCalls("fits 0", "reclaim 0", "backup photos", "reclaim 0")
 
 	if _, err := f.runner.Run(context.Background(), Options{Job: "nope"}); err == nil || !strings.Contains(err.Error(), "no job named") {
 		t.Fatalf("unknown job: %v", err)
@@ -438,7 +453,7 @@ func TestRunForceAll(t *testing.T) {
 	f.quiet()
 	f.run(Options{})
 	f.run(Options{Force: true})
-	f.wantCalls("fits 15", "reclaim 15", "backup docs", "reclaim 0", "fits 15", "reclaim 15", "backup photos", "reclaim 0")
+	f.wantCalls("fits 0", "reclaim 0", "backup docs", "reclaim 0", "fits 0", "reclaim 0", "backup photos", "reclaim 0")
 }
 
 func TestRunRetention(t *testing.T) {
@@ -458,7 +473,7 @@ func TestRunRetention(t *testing.T) {
 	f.w.clock.now = f.w.clock.now.Add(6 * time.Hour)
 	f.quiet()
 	res := f.run(Options{})
-	f.wantCalls("retention", "fits 15", "reclaim 15", "backup docs", "reclaim 0")
+	f.wantCalls("retention", "fits 0", "reclaim 0", "backup docs", "reclaim 0")
 	if !res.Failed() || res.Jobs[0].Err != nil {
 		t.Fatalf("result %+v", res)
 	}

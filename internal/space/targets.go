@@ -20,6 +20,10 @@ type Targets struct {
 	MinFree       uint64
 	PruneHeadroom uint64
 	MaxRepoSize   uint64 // 0 = no limit
+	// SurgeFactor and SurgeMin define an unusual backup (DESIGN.md
+	// §3.10); SurgeFactor 0 disables the check.
+	SurgeFactor float64
+	SurgeMin    uint64
 }
 
 // NewTargets resolves the [space] settings for a partition of total bytes.
@@ -27,6 +31,8 @@ func NewTargets(s config.Space, total uint64) Targets {
 	t := Targets{
 		MinFree:       s.MinFree.Resolve(total),
 		PruneHeadroom: max(s.PruneHeadroom.Resolve(total), MinPruneHeadroom),
+		SurgeFactor:   s.SurgeFactor,
+		SurgeMin:      s.SurgeMin.Resolve(total),
 	}
 	if s.MaxRepoSize.IsSet() {
 		t.MaxRepoSize = s.MaxRepoSize.Resolve(total)
@@ -66,6 +72,26 @@ func PredictGrowth(history []uint64, factor float64) (uint64, bool) {
 	}
 	recent := history[max(0, len(history)-historyWindow):]
 	return scale(slices.Max(recent), factor), true
+}
+
+// Typical is the usual growth of a job: the largest packed bytes added by
+// its last 10 regular runs, oldest first, or 0 without any.
+func Typical(regular []uint64) uint64 {
+	if len(regular) == 0 {
+		return 0
+	}
+	return slices.Max(regular[max(0, len(regular)-historyWindow):])
+}
+
+// Unusual reports whether a backup that added bytes, for a job whose usual
+// growth is typical, is unusual: more than SurgeFactor times typical and
+// more than SurgeMin (DESIGN.md §3.10). It is always false when the check
+// is off.
+func (t Targets) Unusual(added, typical uint64) bool {
+	if t.SurgeFactor <= 0 {
+		return false
+	}
+	return added > max(scale(typical, t.SurgeFactor), t.SurgeMin)
 }
 
 // FirstRunGrowth scales the estimate of a job's first backup.

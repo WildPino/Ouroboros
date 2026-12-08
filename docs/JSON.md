@@ -26,8 +26,9 @@ A command writes any number of `event` lines, then exactly one final line,
 
 Warnings and logs still go to standard error. The exit codes do not change
 (`0` ok, `1` error, `2` configuration error, `3` completed with warnings,
-`4` backup skipped for lack of space): a `result` line can come with exit
-code `3`, and its data then lists the problems.
+`4` backup skipped for lack of space, `5` automatic deletion on hold after
+an unusual backup): a `result` line can come with exit code `3`, and its
+data then lists the problems.
 
 ### Error codes
 
@@ -46,6 +47,8 @@ code `3`, and its data then lists the problems.
 | `nothing_matched` | a restore selection matched nothing in the snapshot |
 | `path_not_found` | `ls` was given a folder the snapshot does not have |
 | `cannot_reclaim` | not enough space could be freed for a backup |
+| `on_hold` | a backup needed room while automatic deletion is on hold |
+| `unusual_growth` | a backup filled the disk after writing far more than usual, and was stopped |
 | `backup_too_large` | a backup can never fit in the partition |
 | `timeout` | restic exceeded its configured timeout |
 | `check_failed` | the repository check found problems |
@@ -88,6 +91,7 @@ Without administrator rights the snapshot fields are also `null` and
   "progress": null,
   "maintenance": {"last_prune": "2026-04-29T10:00:00Z", "last_check": null, "last_read_data_check": null,
                   "prune_failed": null, "check_failed": "2026-05-02T09:15:00Z"},
+  "hold": null,
   "jobs": [
     {
       "name": "docs",
@@ -121,12 +125,13 @@ The example shows the `data` field of the result line.
 | `running` | whether a run holds the lock now; `null` if unknown |
 | `progress` | while `running`, what the run is doing (see `run` below); otherwise `null` |
 | `maintenance` | the last successful prune and checks; `prune_failed` and `check_failed` are the time of a failure since then, retried after `retry_after`, or `null` |
+| `hold` | `null`, or the deletion hold after an unusual backup: `{"job", "since", "snapshot_id", "added_bytes", "typical_bytes"}`; `snapshot_id` is missing when the backup filled the disk and left no snapshot. See `release-hold` |
 | `jobs[].failed` | the last attempt came after the last success and the run in progress is not backing up this job; `last_error` is then set |
 | `jobs[].due` | the job runs at the next tick |
 | `jobs[].paths` | the folders the job backs up, from the configuration |
-| `jobs[].predicted_growth_bytes` | `null` before the first backup |
+| `jobs[].predicted_growth_bytes` | `null` before the first backup; `0` until a backup after the first one |
 | `jobs[].last_backup_warnings` | warnings of the newest successful backup, such as files that could not be read; `0` before the first |
-| `recent_problems` | up to 50 history entries that failed or had warnings, newest first; `kind` is `backup`, `reclaim`, `retention`, `prune` or `check` |
+| `recent_problems` | up to 50 history entries that failed, had warnings or were unusual (`"unusual": true`), newest first; `kind` is `backup`, `reclaim`, `retention`, `prune`, `check` or `job_deletion` |
 | `problems` | what could not be determined; when not empty the exit code is `3` |
 
 ## snapshots
@@ -236,7 +241,8 @@ scheduled one.
     }
   ],
   "errors": [],
-  "warnings": []
+  "warnings": [],
+  "hold": null
 }
 ```
 
@@ -245,8 +251,11 @@ scheduled one.
 - `jobs` lists the jobs that ran; none when nothing was due. A failed job has
   `error` and `error_code` (codes as above).
 - `errors` are failures outside the jobs: retention, prune, check.
-- The exit code follows the usual rules: `1` if anything failed, `4` if a job
-  was skipped for lack of space, `3` with warnings.
+- A job with `"unusual": true` added far more than usual and started the
+  deletion hold; `hold` is the hold in force after the run, as in `status`.
+- The exit code follows the usual rules: `1` if anything failed, `5` while a
+  deletion hold is in force, `4` if a job was skipped for lack of space, `3`
+  with warnings.
 
 ## forget-job
 
@@ -281,6 +290,26 @@ writes `delete` events before each step, then the result:
 `phase` is `forget` (up to 100 snapshots per step) or `prune`, which takes
 most of the time. A job still in the configuration ends with `job_configured`
 before anything is deleted; a backup in progress, with `locked`.
+
+## release-hold
+
+`release-hold --json --dry-run` shows the hold and what a reclaim would delete
+now, and changes nothing:
+
+```json
+{
+  "hold": {"job": "docs", "since": "2026-05-02T09:00:00Z", "snapshot_id": "c1d68923...", "added_bytes": 858993459200, "typical_bytes": 2147483648},
+  "released": false,
+  "missing_bytes": 0,
+  "would_delete": []
+}
+```
+
+`would_delete` lists the candidates in deletion order, as `snapshots`, when
+`missing_bytes` is above zero. `release-hold --json` releases the hold under
+the run lock and ends with `{"hold": {...}, "released": true}`; with no hold
+active, `{"hold": null, "released": false}`. During a run it ends with
+`locked`.
 
 ## init
 

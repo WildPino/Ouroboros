@@ -83,6 +83,10 @@ func (r *Reclaimer) ApplyRetention(ctx context.Context, k KeepRules, loc *time.L
 	if !k.Enabled() {
 		return rep, nil
 	}
+	if r.Hold {
+		r.log().Info("deletions on hold, retention skipped")
+		return rep, nil
+	}
 	snaps, err := r.Repo.Snapshots(ctx, backend.SnapshotFilter{Host: r.Host, Tags: []string{backend.TagOuroboros}})
 	if err != nil {
 		return rep, fmt.Errorf("list snapshots: %w", err)

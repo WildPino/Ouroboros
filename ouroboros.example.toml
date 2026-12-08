@@ -18,6 +18,8 @@ first_run_factor = 1.0           # multiplier on the files' size for a job's fir
 prune_headroom = "2%"            # space reserved for prune itself (min 1GB)
 reserve_file_size = "2GB"        # emergency ballast file; "0" disables
 prune_interval = "7d"            # routine prune when there is no space pressure
+surge_factor = 10                # a backup adding this many times the usual stops automatic deletion; 0 = off
+surge_min = "1%"                 # ...and only if it adds at least this much ("50GB" or "1%")
 
 # Optional time-based thinning, applied before capacity checks.
 # Leave everything at 0 to let capacity alone decide.

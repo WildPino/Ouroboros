@@ -76,6 +76,7 @@ func newRootCmd(stdout, stderr io.Writer) (*cobra.Command, *options) {
 		newResumeCmd(opts),
 		newReclaimCmd(opts),
 		newForgetJobCmd(opts),
+		newReleaseHoldCmd(opts),
 		newInternalCmd(opts),
 	)
 	return root, opts

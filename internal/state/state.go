@@ -41,6 +41,20 @@ type State struct {
 	// the last success, retried after retry_after; zero after a success.
 	PruneFailed time.Time `json:"prune_failed,omitzero"`
 	CheckFailed time.Time `json:"check_failed,omitzero"`
+	// Hold is set while automatic deletion is stopped after an unusual
+	// backup (DESIGN.md §3.10).
+	Hold *Hold `json:"hold,omitempty"`
+}
+
+// Hold records the unusual backup that stopped automatic deletion.
+type Hold struct {
+	Job   string    `json:"job"`
+	Since time.Time `json:"since"`
+	// SnapshotID is empty when the backup filled the disk and left no
+	// snapshot.
+	SnapshotID   string `json:"snapshot_id,omitempty"`
+	AddedBytes   uint64 `json:"added_bytes"`
+	TypicalBytes uint64 `json:"typical_bytes"`
 }
 
 // Load reads state.json; a missing file yields an empty state.
@@ -140,6 +154,11 @@ type Record struct {
 	FilesChanged     uint64 `json:"files_changed,omitempty"`
 	Incomplete       bool   `json:"incomplete,omitempty"`
 	Warnings         int    `json:"warnings,omitempty"`
+	// Sources fingerprints the job's paths and excludes, to tell a backup
+	// after a change of sources (DESIGN.md §3.3).
+	Sources string `json:"sources,omitempty"`
+	// Unusual marks a backup that added far more than usual (§3.10).
+	Unusual bool `json:"unusual,omitempty"`
 
 	// Reclaim and retention.
 	Forgotten int    `json:"forgotten,omitempty"`
@@ -214,13 +233,55 @@ func ReadHistory(path string) ([]Record, int, error) {
 	return out, skipped, nil
 }
 
-// BackupGrowth returns the packed bytes added by the successful backups of
-// job, oldest first: the input of the growth predictor.
-func BackupGrowth(records []Record, job string) []uint64 {
-	var out []uint64
+// BackupRun is one successful backup of a job, as the predictor sees it.
+type BackupRun struct {
+	AddedPacked uint64
+	Sources     string
+	// First is set for the job's first backup and for the first one after
+	// its sources changed: it reads everything new and says nothing about
+	// the usual growth.
+	First   bool
+	Unusual bool
+}
+
+// Regular reports whether the run counts for the prediction and as the
+// usual growth (DESIGN.md §3.3).
+func (r BackupRun) Regular() bool { return !r.First && !r.Unusual }
+
+// BackupRuns returns the successful backups of job, oldest first. A run is
+// first when no successful backup precedes it, or when both it and the
+// previous one carry a sources fingerprint and they differ; records written
+// before fingerprints existed count as unchanged.
+func BackupRuns(records []Record, job string) []BackupRun {
+	var out []BackupRun
 	for _, r := range records {
-		if r.Kind == KindBackup && r.Job == job && r.OK {
-			out = append(out, r.BytesAddedPacked)
+		if r.Kind != KindBackup || r.Job != job || !r.OK {
+			continue
+		}
+		run := BackupRun{AddedPacked: r.BytesAddedPacked, Sources: r.Sources, Unusual: r.Unusual}
+		if len(out) == 0 {
+			run.First = true
+		} else {
+			run.First = SourcesChanged(out[len(out)-1].Sources, r.Sources)
+		}
+		out = append(out, run)
+	}
+	return out
+}
+
+// SourcesChanged compares two sources fingerprints; an empty one, from a
+// record written before fingerprints existed, matches anything.
+func SourcesChanged(before, after string) bool {
+	return before != "" && after != "" && before != after
+}
+
+// RegularGrowth returns the packed bytes added by the regular runs among
+// runs, oldest first: the input of the growth predictor.
+func RegularGrowth(runs []BackupRun) []uint64 {
+	var out []uint64
+	for _, r := range runs {
+		if r.Regular() {
+			out = append(out, r.AddedPacked)
 		}
 	}
 	return out

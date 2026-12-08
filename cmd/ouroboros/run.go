@@ -130,11 +130,14 @@ func runRun(ctx context.Context, opts *options, ropts scheduler.Options, d repoD
 }
 
 // runExitCode maps a run outcome to the exit codes of DESIGN.md §9. A
-// failure outranks a lack of space, which outranks warnings.
+// failure outranks the deletion hold, which outranks a lack of space, which
+// outranks warnings.
 func runExitCode(res scheduler.Result) int {
 	switch {
 	case res.Failed():
 		return exitError
+	case res.Hold != nil:
+		return exitOnHold
 	case res.CannotReclaim():
 		return exitCannotReclaim
 	case res.HasWarnings():
@@ -155,6 +158,8 @@ func writeRunResult(w io.Writer, res scheduler.Result, ropts scheduler.Options) 
 		switch {
 		case errors.Is(j.Err, space.ErrCannotReclaim):
 			fmt.Fprintf(w, "%s: skipped, not enough space: %v\n", j.Job, j.Err)
+		case errors.Is(j.Err, space.ErrOnHold):
+			fmt.Fprintf(w, "%s: skipped, not enough space while deletion is on hold\n", j.Job)
 		case j.Err != nil:
 			fmt.Fprintf(w, "%s: failed: %v\n", j.Job, j.Err)
 		default:
@@ -171,6 +176,10 @@ func writeRunResult(w io.Writer, res scheduler.Result, ropts scheduler.Options) 
 	}
 	for _, warn := range res.Warnings {
 		fmt.Fprintf(w, "warning: %s\n", warn)
+	}
+	if res.Hold != nil {
+		fmt.Fprintln(w)
+		writeHold(w, res.Hold)
 	}
 }
 
@@ -199,6 +208,8 @@ type runOut struct {
 	Jobs     []runJobOut `json:"jobs"`
 	Errors   []string    `json:"errors"`
 	Warnings []string    `json:"warnings"`
+	// Hold is the deletion hold in force after the run, null without one.
+	Hold *holdOut `json:"hold"`
 }
 
 type runJobOut struct {
@@ -214,12 +225,15 @@ type runJobOut struct {
 	FilesChanged    uint64   `json:"files_changed"`
 	DurationSeconds float64  `json:"duration_seconds"`
 	Warnings        []string `json:"warnings"`
+	// Unusual is set when this backup started the deletion hold.
+	Unusual bool `json:"unusual,omitempty"`
 }
 
 func runJSON(res scheduler.Result) runOut {
-	out := runOut{Jobs: []runJobOut{}, Errors: []string{}, Warnings: append([]string{}, res.Warnings...)}
+	out := runOut{Jobs: []runJobOut{}, Errors: []string{}, Warnings: append([]string{}, res.Warnings...), Hold: holdJSON(res.Hold)}
 	for _, j := range res.Jobs {
-		jo := runJobOut{Job: j.Job, OK: j.Err == nil, PredictedBytes: j.Predicted, Warnings: append([]string{}, j.Warnings...)}
+		jo := runJobOut{Job: j.Job, OK: j.Err == nil, PredictedBytes: j.Predicted, Warnings: append([]string{}, j.Warnings...),
+			Unusual: j.Hold != nil}
 		if j.Err != nil {
 			jo.Error, jo.ErrorCode = j.Err.Error(), errorCode(j.Err)
 		} else {

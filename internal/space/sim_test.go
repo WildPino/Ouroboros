@@ -27,10 +27,12 @@ type simSnapshot struct {
 
 type simJob struct {
 	name    string
-	chunks  []int   // current dataset
-	churn   float64 // fraction of chunks replaced between backups
-	growth  float64 // fractional dataset growth per backup
-	history []uint64
+	chunks  []int    // current dataset
+	churn   float64  // fraction of chunks replaced between backups
+	growth  float64  // fractional dataset growth per backup
+	ran     bool     // the first backup succeeded
+	history []uint64 // packed bytes of the regular runs
+	unusual int      // unusual backups found
 }
 
 type simWorld struct {
@@ -242,16 +244,31 @@ func (w *simWorld) backup(j *simJob) (uint64, error) {
 }
 
 type simStats struct {
-	runs, backups, skippedTooLarge, cannotReclaim, retries, retriedOK int
+	runs, backups, skippedTooLarge, cannotReclaim, onHold, retries, retriedOK int
 }
 
-// runJob mirrors the orchestration of DESIGN.md §3 for one due job.
+// runJob mirrors the orchestration of DESIGN.md §3 for one due job,
+// including the unusual growth check of §3.10.
 func runJob(t *testing.T, w *simWorld, r *Reclaimer, j *simJob, st *simStats) {
 	ctx := context.Background()
 	st.runs++
-	growth, ok := PredictGrowth(j.history, 1.5)
-	if !ok {
+	var growth uint64
+	if j.ran {
+		growth, _ = PredictGrowth(j.history, 1.5)
+	} else {
 		growth = FirstRunGrowth(w.estimate(j), 1.0)
+	}
+	typical := Typical(j.history)
+	skipped := func(err error) bool {
+		switch {
+		case errors.Is(err, ErrCannotReclaim):
+			st.cannotReclaim++
+		case errors.Is(err, ErrOnHold):
+			st.onHold++
+		default:
+			t.Fatal(err)
+		}
+		return true
 	}
 	if err := r.Targets.CheckFits(growth, w.total); err != nil {
 		st.skippedTooLarge++
@@ -259,10 +276,7 @@ func runJob(t *testing.T, w *simWorld, r *Reclaimer, j *simJob, st *simStats) {
 	}
 	reclaimFailed := false
 	if _, err := r.Reclaim(ctx, growth); err != nil {
-		if !errors.Is(err, ErrCannotReclaim) {
-			t.Fatal(err)
-		}
-		st.cannotReclaim++
+		skipped(err)
 		return
 	}
 	// Sometimes other files fill the partition between the space check and
@@ -272,20 +286,22 @@ func runJob(t *testing.T, w *simWorld, r *Reclaimer, j *simJob, st *simStats) {
 			w.other += f - uint64(w.rng.IntN(50))
 		}
 	}
+	freeBefore := w.free()
 	added, err := w.backup(j)
 	if errors.Is(err, errSimDiskFull) {
 		full, derr := r.DiskFull()
 		if derr != nil || !full {
 			t.Fatalf("backup failed on a full disk but DiskFull = %v, %v", full, derr)
 		}
+		unusual := j.ran && freeBefore > w.free() && r.Targets.Unusual(freeBefore-w.free(), typical)
+		if unusual {
+			j.unusual++
+			r.SetHold(true)
+		}
 		st.retries++
 		if _, rerr := r.RecoverFromFullDisk(ctx, growth); rerr != nil {
-			if !errors.Is(rerr, ErrCannotReclaim) {
-				t.Fatal(rerr)
-			}
-			st.cannotReclaim++
-			reclaimFailed = true
-		} else {
+			reclaimFailed = skipped(rerr)
+		} else if !unusual {
 			added, err = w.backup(j)
 			if err == nil {
 				st.retriedOK++
@@ -294,18 +310,22 @@ func runJob(t *testing.T, w *simWorld, r *Reclaimer, j *simJob, st *simStats) {
 	}
 	if err == nil {
 		st.backups++
-		j.history = append(j.history, added)
+		switch {
+		case !j.ran:
+			j.ran = true
+		case r.Targets.Unusual(added, typical):
+			j.unusual++
+			r.SetHold(true)
+		default:
+			j.history = append(j.history, added)
+		}
 	}
 	// Post-backup check restores the margins if the backup used more than
 	// predicted.
 	if _, err := r.Reclaim(ctx, 0); err != nil {
-		if !errors.Is(err, ErrCannotReclaim) {
-			t.Fatal(err)
-		}
-		st.cannotReclaim++
-		reclaimFailed = true
+		reclaimFailed = skipped(err)
 	}
-	if !reclaimFailed && w.free() < r.Targets.MinFree {
+	if !reclaimFailed && !r.Hold && w.free() < r.Targets.MinFree {
 		t.Fatalf("invariant 1 violated: free %d < min_free %d after a completed run", w.free(), r.Targets.MinFree)
 	}
 }
@@ -401,5 +421,95 @@ func TestSimulation(t *testing.T) {
 	// holds; overall most runs must still succeed.
 	if total.backups < total.runs*6/10 || forgotten == 0 || fullDisks == 0 || total.retriedOK == 0 || total.cannotReclaim == 0 {
 		t.Fatalf("simulation did not exercise every path: %+v forgotten %d full disks %d", total, forgotten, fullDisks)
+	}
+}
+
+// TestSimulationMassChange replaces every file of one job at once, as
+// ransomware would, after months of normal churn on a full disk. Once the
+// unusual backup is found, no snapshot may be forgotten until the hold is
+// released, and the predictor must not learn from it (DESIGN.md §3.10).
+func TestSimulationMassChange(t *testing.T) {
+	for seed := uint64(1); seed <= 4; seed++ {
+		t.Run(fmt.Sprintf("seed%d", seed), func(t *testing.T) {
+			w := &simWorld{
+				t: t, rng: rand.New(rand.NewPCG(seed, seed*17)), now: t0, total: 20000, other: 500,
+				sizes: map[int]uint64{}, stored: map[int]bool{},
+				policy: Policy{KeepMin: 3, ProtectNewerThan: 24 * time.Hour},
+			}
+			r := &Reclaimer{
+				Repo: w, Disk: w, Sizer: w, Clock: w, Ballast: w, Host: "h", Policy: w.policy, BallastSize: 300,
+				Targets: Targets{MinFree: 2000, PruneHeadroom: 400, SurgeFactor: 10, SurgeMin: 200},
+			}
+			if err := w.Create(300); err != nil {
+				t.Fatal(err)
+			}
+			docs := &simJob{name: "docs", churn: 0.03, growth: 0.002}
+			photos := &simJob{name: "photos", churn: 0.01, growth: 0.005}
+			for range 100 {
+				docs.chunks = append(docs.chunks, w.newChunk())
+			}
+			for range 60 {
+				photos.chunks = append(photos.chunks, w.newChunk())
+			}
+			var st simStats
+			day := func() {
+				for _, j := range []*simJob{docs, photos} {
+					w.mutate(j, nil)
+					runJob(t, w, r, j, &st)
+					w.now = w.now.Add(time.Duration(1+w.rng.IntN(8)) * time.Hour)
+				}
+				// Files copied onto the partition by runJob are cleaned up.
+				w.other = 500
+				w.now = w.now.Add(24 * time.Hour)
+			}
+			for range 200 {
+				day()
+			}
+			if r.Hold || docs.unusual+photos.unusual > 0 {
+				t.Fatalf("hold during normal churn: docs %d photos %d", docs.unusual, photos.unusual)
+			}
+			if w.forgotten == 0 {
+				t.Fatal("the disk never filled: the scenario tests nothing")
+			}
+
+			// Every file of docs is rewritten.
+			for i := range docs.chunks {
+				docs.chunks[i] = w.newChunk()
+			}
+			saved, learned := docs.churn, len(docs.history)
+			docs.churn = 0
+			day()
+			docs.churn = saved
+			if len(docs.history) != learned {
+				t.Fatal("the unusual backup entered the prediction")
+			}
+			if !r.Hold || docs.unusual != 1 {
+				t.Fatalf("mass change not found: hold %v unusual %d", r.Hold, docs.unusual)
+			}
+			kept := ids(w.list())
+			forgotten := w.forgotten
+			for range 30 {
+				day()
+			}
+			if w.forgotten != forgotten {
+				t.Fatalf("%d snapshots forgotten during the hold", w.forgotten-forgotten)
+			}
+			now := ids(w.list())
+			for _, id := range kept {
+				if !slices.Contains(now, id) {
+					t.Fatalf("snapshot %s lost during the hold", id)
+				}
+			}
+
+			// Released: deletion resumes, predicted from the usual growth.
+			r.SetHold(false)
+			for range 60 {
+				day()
+			}
+			if w.forgotten == forgotten {
+				t.Fatal("nothing forgotten after the release")
+			}
+			t.Logf("backups %d forgotten %d on-hold skips %d", st.backups, w.forgotten, st.onHold)
+		})
 	}
 }

@@ -191,7 +191,7 @@ func gatherStatus(ctx context.Context, opts *options, sopts statusOptions, cfg *
 	now := d.now()
 	for _, j := range cfg.Jobs {
 		js := st.Jobs[j.Name]
-		g, ok := space.PredictGrowth(state.BackupGrowth(history, j.Name), cfg.Space.GrowthFactor)
+		g, ok := scheduler.PredictNext(history, j, cfg.Space.GrowthFactor)
 		jst := jobStatus{
 			name: j.Name, paths: j.Paths, state: js, warnings: lastBackupWarnings(history, j.Name),
 			next:      scheduler.NextRun(js, j.Interval.Std(), cfg.Schedule.RetryAfter.Std()),
@@ -278,6 +278,10 @@ func writeStatus(w io.Writer, r statusReport, now time.Time) {
 	fmt.Fprintf(w, "Maintenance:     last prune %s%s, last check %s%s, last read-data check %s\n",
 		formatTime(r.st.LastPrune), failed(r.st.LastPrune, r.st.PruneFailed),
 		formatTime(r.st.LastCheck), failed(r.st.LastCheck, r.st.CheckFailed), formatTime(r.st.LastReadDataCheck))
+	if r.st.Hold != nil {
+		fmt.Fprintln(w)
+		writeHold(w, r.st.Hold)
+	}
 
 	fmt.Fprintln(w)
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
@@ -329,13 +333,13 @@ func shortDuration(d time.Duration) string {
 // recentProblemsMax bounds the failures and warnings status reports.
 const recentProblemsMax = 50
 
-// recentProblems returns the newest history records that failed or ended
-// with warnings, newest first.
+// recentProblems returns the newest history records that failed, ended
+// with warnings or were unusual, newest first.
 func recentProblems(history []state.Record, max int) []state.Record {
 	var out []state.Record
 	for i := len(history) - 1; i >= 0 && len(out) < max; i-- {
 		r := history[i]
-		if !r.OK || r.Warnings > 0 || r.Incomplete {
+		if !r.OK || r.Warnings > 0 || r.Incomplete || r.Unusual {
 			out = append(out, r)
 		}
 	}

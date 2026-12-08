@@ -140,9 +140,18 @@ From config:
 Before each backup the planner needs an estimate `G` of how much the repository
 will grow.
 
-- History available (≥ 1 previous run of this job): `G = max(packed bytes added
-  in the last 10 runs of this job) × growth_factor` (default 1.5).
-- First run of a job: add up the sizes of the files the backup would read,
+- History available: `G = max(packed bytes added in the last 10 regular runs
+  of this job) × growth_factor` (default 1.5). A regular run is a successful
+  backup that is neither a first backup nor an unusual one (§3.10). With no
+  regular run yet, `G = 0`: the margins of §3.4 still apply, and a backup
+  that does not fit goes through §3.9.
+- A first backup is the job's first successful backup, or the first one
+  after its folders or excludes changed: each history line of a backup
+  records a fingerprint of the job's paths, excludes and exclude file
+  (order and letter case ignored). History lines written before
+  fingerprints existed count as unchanged. A first backup reads everything
+  new, so it says nothing about the usual growth.
+- First run of a job (no successful backup at all): add up the sizes of the files the backup would read,
   from the folder listings alone, applying the job's exclude patterns as
   restic does and following no links or junctions; use that (uncompressed, an
   upper bound) × `first_run_factor` (default 1.0). If that is larger than what
@@ -233,12 +242,63 @@ resolved pack size, §7) for 60 seconds, restic is stopped and the backup is
 treated as failed on a full disk. The lock restic leaves behind is stale and
 is removed before the next operation (§2.2).
 
-If a backup fails because the disk is full:
+If a backup fails because the disk is full, it is first checked as in
+§3.10: if it counts as unusual, the deletion hold starts, the ballast is
+deleted and `prune` removes the interrupted backup's data, nothing is
+forgotten, and the backup is not retried. Otherwise:
 
 1. Delete the ballast.
 2. Run `prune` (removes packs left by the interrupted backup).
 3. Run the reclaim algorithm with `D` = previous prediction × 2.
 4. Retry the backup once. If it fails again, report and stop.
+
+### 3.10 Unusual growth
+
+A backup is unusual when it is not a first backup (§3.3) and its packed bytes
+added exceed `max(surge_factor × typical, surge_min)`, where `typical` is the
+largest packed bytes added among the job's last 10 regular runs (0 when there
+is none). Defaults: `surge_factor = 10`, `surge_min = "1%"` of the partition.
+`surge_factor = 0` disables the check.
+
+Damaged or encrypted files look like this, since nothing deduplicates against
+the previous versions. A large legitimate change does too (a new folder of
+photos), so the program cannot decide alone and asks.
+
+When a backup is unusual:
+
+1. Its snapshot is kept, marked unusual in the history, and never used by
+   the prediction.
+2. A deletion hold starts, recorded in `state.json` with the job, the time,
+   the bytes added, the typical bytes and the snapshot ID. A hold already in
+   force is kept: it dates the earliest suspicious backup.
+3. It is reported as an error: log, Event Log, `status`, the window.
+
+While the hold lasts, nothing is forgotten automatically:
+
+- the reclaim algorithm (§3.5) forgets nothing; when the room is missing it
+  reports `ErrOnHold` and the backup is skipped, like `ErrCannotReclaim`;
+- the post-backup space check prunes only (unreferenced data), and may
+  leave free space below `min_free`;
+- time-based retention (§3.7) does not run;
+- the full-disk recovery (§3.9) prunes the interrupted backup's data and
+  does not retry.
+
+Backups that fit in the free space go on, so new files are still protected.
+Routine prune and `check` go on: they delete only unreferenced data.
+Deleting a removed job's versions (`forget-job`) is a request by the user and
+stays allowed.
+
+A full disk during a backup is also checked: if the free space measured
+before the backup minus the free space when it failed exceeds the threshold
+above, the backup counts as unusual and the hold starts before the
+recovery, so no old snapshot is forgotten to make room for it.
+
+The hold ends only when an administrator releases it: the button in the
+window (with the confirmation message box of §12.5) or `ouroboros
+release-hold`, which takes the run lock. `release-hold --dry-run` shows the
+hold and the snapshots a reclaim would forget now. It never ends by itself:
+during an attack the damage keeps going, and a time limit would let it reach
+the old versions.
 
 ## 4. Scheduling
 
@@ -280,7 +340,7 @@ Stored in `%ProgramData%\Ouroboros\`:
 |---|---|
 | `ouroboros.toml` | configuration |
 | `secret.bin` | repository password, DPAPI machine scope; ACL: SYSTEM + Administrators only |
-| `state.json` | per job: last attempt, last success, last error; maintenance timestamps |
+| `state.json` | per job: last attempt, last success, last error; maintenance timestamps; the deletion hold (§3.10), if any |
 | `history.jsonl` | one line per backup/reclaim/prune/check with stats (used by the predictor and `status`) |
 | `logs\` | rotated log files |
 
@@ -351,9 +411,10 @@ affected.
 - Errors and warnings also go to the Windows Event Log, source `Ouroboros`.
 - `ouroboros status` shows: per job last success/failure, next due time,
   snapshot count, oldest snapshot date (history depth), partition usage,
-  repository size, predicted next growth.
+  repository size, predicted next growth, the deletion hold (§3.10).
 - Exit codes: `0` ok, `1` error, `2` config error, `3` completed with warnings,
-  `4` could not reclaim enough space.
+  `4` could not reclaim enough space, `5` deletions on hold after an unusual
+  backup (§3.10). A failure outranks the hold, which outranks `4` and `3`.
 
 ## 10. Configuration reference
 
@@ -376,9 +437,11 @@ Further rules:
   Names are compared case-insensitively when checking for duplicates.
 - `keep_min_snapshots` ≥ 1, so the newest snapshot of a job is never deleted.
 - `growth_factor` ≥ 1.0; `first_run_factor` > 0.
+- `surge_factor` is 0 or at least 2.
 - `tick` ≥ 1 minute (the Task Scheduler minimum repetition interval).
 - `pack_size_mb` is 0 (from profile) or between 4 and 128 (restic limits).
-- Percentages are accepted only for `min_free` and `prune_headroom`;
+- Percentages are accepted only for `min_free`, `prune_headroom` and
+  `surge_min`;
   `max_repo_size` and `reserve_file_size` must be absolute.
 - The configuration file may be UTF-8 (with or without BOM) or UTF-16 with
   BOM, which is what Windows PowerShell 5.1 writes when redirecting output.
@@ -403,11 +466,13 @@ then skipped.
 Invariants that must hold in every test:
 
 1. Free space after any completed run ≥ `min_free`, unless reclaim reported
-   failure.
+   failure or a deletion hold is active.
 2. Protected snapshots (min count, recent, pinned) are never deleted.
 3. Deletion order is strictly oldest first among candidates.
 4. No restic command runs concurrently with another on the same repository.
 5. The repository passes `restic check` after any simulated interruption.
+6. While a deletion hold is active, no snapshot is forgotten except by
+   `forget-job`.
 
 ## 12. Graphical interface and installer
 
@@ -438,7 +503,12 @@ approval in the same commit.
      button;
    - the backup partition: used, free, the `min_free` margin, history depth;
    - recent warnings and errors from the history;
-   - automatic backups on or paused.
+   - automatic backups on or paused;
+   - during a deletion hold (§3.10), a red box at the top: which backup
+     changed, how much it added against the usual, the advice to restore
+     from a version made before it if the change was not expected, a
+     "Restore..." button and an "It was expected, continue" button that
+     releases the hold after a native confirmation.
 5. Jobs can be added, edited (folders, excludes, interval, VSS) and removed.
    Advanced settings (space margins, retention, performance) sit on a separate
    page with the defaults shown.
@@ -859,6 +929,7 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
    | `status.get` | `withSnapshots` | as `status --json` | `status --json` |
    | `job.backupNow` | job name | started, or `locked` | `run --job NAME --force`, detached |
    | `task.pause`, `task.resume` | none | done | `pause`, `resume` |
+   | `hold.release` | none | released or not; `locked` during a run; `cancelled` without the native confirmation | `release-hold --json` |
    | `config.get` | none | settings and their defaults, jobs, repository path, `handEdited` | in process |
    | `config.saveJob` | job (new or changed), `isNew`, `overwriteHandEdited` | saved, or field errors | in process |
    | `config.removeJob` | job name, `overwriteHandEdited` | saved, or `cancelled` without the native confirmation | in process |

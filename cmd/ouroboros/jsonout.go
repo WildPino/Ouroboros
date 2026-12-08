@@ -14,6 +14,7 @@ import (
 	"github.com/WildPino/ouroboros/internal/backend/restic"
 	"github.com/WildPino/ouroboros/internal/config"
 	"github.com/WildPino/ouroboros/internal/lock"
+	"github.com/WildPino/ouroboros/internal/scheduler"
 	"github.com/WildPino/ouroboros/internal/space"
 )
 
@@ -105,6 +106,10 @@ func errorCode(err error) string {
 		return "backup_too_large"
 	case errors.Is(err, space.ErrCannotReclaim):
 		return "cannot_reclaim"
+	case errors.Is(err, space.ErrOnHold):
+		return "on_hold"
+	case errors.Is(err, scheduler.ErrUnusualGrowth):
+		return "unusual_growth"
 	case errors.Is(err, errCheckFailed):
 		return "check_failed"
 	case errors.Is(err, errNotElevated), errors.Is(err, errAdminRequired):
