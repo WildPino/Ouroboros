@@ -16,10 +16,34 @@ import (
 var procCoCreateInstance = windows.NewLazySystemDLL("ole32.dll").NewProc("CoCreateInstance")
 
 var (
-	clsidShellLink  = windows.GUID{Data1: 0x00021401, Data4: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
-	iidIShellLinkW  = windows.GUID{Data1: 0x000214F9, Data4: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
-	iidIPersistFile = windows.GUID{Data1: 0x0000010B, Data4: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
+	clsidShellLink    = windows.GUID{Data1: 0x00021401, Data4: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
+	iidIShellLinkW    = windows.GUID{Data1: 0x000214F9, Data4: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
+	iidIPersistFile   = windows.GUID{Data1: 0x0000010B, Data4: [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
+	iidIPropertyStore = windows.GUID{Data1: 0x886D8EEB, Data2: 0x8CF2, Data3: 0x4446,
+		Data4: [8]byte{0x8D, 0x02, 0xCD, 0xBA, 0x1D, 0xBD, 0xCF, 0x99}}
 )
+
+// pkeyAppUserModelID is System.AppUserModel.ID, which ties Windows
+// notifications to the shortcut (DESIGN.md §3.11).
+var pkeyAppUserModelID = propertyKey{
+	fmtid: windows.GUID{Data1: 0x9F4C2855, Data2: 0x9F79, Data3: 0x4B39, Data4: [8]byte{0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}},
+	pid:   5,
+}
+
+type propertyKey struct {
+	fmtid windows.GUID
+	pid   uint32
+}
+
+// propVariant is a PROPVARIANT holding a string (VT_LPWSTR).
+type propVariant struct {
+	vt       uint16
+	reserved [3]uint16
+	val      unsafe.Pointer
+	_        uintptr
+}
+
+const vtLPWSTR = 31
 
 // Method indexes in the interfaces' virtual tables.
 const (
@@ -34,6 +58,10 @@ const (
 
 	pfLoad = 5
 	pfSave = 6
+
+	psGetValue = 5
+	psSetValue = 6
+	psCommit   = 7
 )
 
 const (
@@ -88,10 +116,10 @@ func withShellLink(fn func(link, file comObject) error) error {
 }
 
 // createShortcut writes a shortcut at lnk that starts target in its own
-// folder, with target's icon.
-func createShortcut(lnk, target, workDir, description string) error {
+// folder, with target's icon and the application ID appID.
+func createShortcut(lnk, target, workDir, description, appID string) error {
 	strs := map[string]*uint16{}
-	for _, s := range []string{lnk, target, workDir, description} {
+	for _, s := range []string{lnk, target, workDir, description, appID} {
 		p, err := windows.UTF16PtrFromString(s)
 		if err != nil {
 			return err
@@ -108,6 +136,7 @@ func createShortcut(lnk, target, workDir, description string) error {
 			{"set working directory", link.call(slSetWorkingDirectory, ptr(workDir))},
 			{"set description", link.call(slSetDescription, ptr(description))},
 			{"set icon", link.call(slSetIconLocation, ptr(target), 0)},
+			{"set application ID", setAppID(link, strs[appID])},
 			{"save", file.call(pfSave, ptr(lnk), 1)},
 		}
 		for _, s := range steps {
@@ -119,6 +148,52 @@ func createShortcut(lnk, target, workDir, description string) error {
 	})
 	runtime.KeepAlive(strs)
 	return err
+}
+
+func setAppID(link comObject, id *uint16) error {
+	var store unsafe.Pointer
+	if err := link.call(vtQueryInterface, uintptr(unsafe.Pointer(&iidIPropertyStore)), uintptr(unsafe.Pointer(&store))); err != nil {
+		return fmt.Errorf("query IPropertyStore: %w", err)
+	}
+	s := comObject{store}
+	defer s.release()
+	// SetValue copies the string.
+	v := propVariant{vt: vtLPWSTR, val: unsafe.Pointer(id)}
+	if err := s.call(psSetValue, uintptr(unsafe.Pointer(&pkeyAppUserModelID)), uintptr(unsafe.Pointer(&v))); err != nil {
+		return err
+	}
+	return s.call(psCommit)
+}
+
+// shortcutAppID returns the application ID of the shortcut at lnk.
+func shortcutAppID(lnk string) (string, error) {
+	name, err := windows.UTF16PtrFromString(lnk)
+	if err != nil {
+		return "", err
+	}
+	var id string
+	err = withShellLink(func(link, file comObject) error {
+		if err := file.call(pfLoad, uintptr(unsafe.Pointer(name)), 0); err != nil {
+			return fmt.Errorf("load shortcut %s: %w", lnk, err)
+		}
+		var store unsafe.Pointer
+		if err := link.call(vtQueryInterface, uintptr(unsafe.Pointer(&iidIPropertyStore)), uintptr(unsafe.Pointer(&store))); err != nil {
+			return fmt.Errorf("query IPropertyStore: %w", err)
+		}
+		s := comObject{store}
+		defer s.release()
+		var v propVariant
+		if err := s.call(psGetValue, uintptr(unsafe.Pointer(&pkeyAppUserModelID)), uintptr(unsafe.Pointer(&v))); err != nil {
+			return err
+		}
+		if v.vt == vtLPWSTR && v.val != nil {
+			id = windows.UTF16PtrToString((*uint16)(v.val))
+			windows.CoTaskMemFree(v.val)
+		}
+		return nil
+	})
+	runtime.KeepAlive(name)
+	return id, err
 }
 
 // shortcutTarget returns the path that the shortcut at lnk starts.

@@ -56,7 +56,7 @@ jobs:
           $report = & dist/Ouroboros.exe --embedded-versions | Out-String
           if ($LASTEXITCODE -ne 0) { throw "embedded file check failed:`n$report" }
           Write-Host $report
-          foreach ($want in @("bin/ouroboros.exe\s+$([regex]::Escape($tag))\s", "restic/restic.exe\s+$([regex]::Escape($restic))\s")) {
+          foreach ($want in @("bin/ouroboros.exe\s+$([regex]::Escape($tag))\s", "bin/ouroboros-notify.exe\s", "restic/restic.exe\s+$([regex]::Escape($restic))\s")) {
             if ($report -notmatch "(?m)^$want.*\sok\s*$") { throw "Ouroboros.exe does not embed $want" }
           }
 

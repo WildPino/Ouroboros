@@ -40,4 +40,5 @@ jobs:
           name: ouroboros
           path: |
             bin/ouroboros.exe
+            bin/ouroboros-notify.exe
             bin/app/Ouroboros.exe

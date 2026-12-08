@@ -18,6 +18,7 @@ import (
 	"golang.org/x/sys/windows/registry"
 
 	"github.com/WildPino/ouroboros/internal/config"
+	"github.com/WildPino/ouroboros/internal/notice"
 	"github.com/WildPino/ouroboros/internal/payload"
 	platform "github.com/WildPino/ouroboros/internal/platform/windows"
 	"github.com/WildPino/ouroboros/internal/secret"
@@ -25,14 +26,15 @@ import (
 
 // Paths below ProgramDir, slash-separated as in the payload manifest.
 const (
-	appPath    = "Ouroboros.exe"
-	cliPath    = "bin/ouroboros.exe"
-	resticPath = "restic/restic.exe"
+	appPath      = "Ouroboros.exe"
+	cliPath      = "bin/ouroboros.exe"
+	notifierPath = "bin/ouroboros-notify.exe"
+	resticPath   = "restic/restic.exe"
 )
 
 // installedFiles lists every file setup may write below ProgramDir, so
 // that uninstall removes them whichever version wrote them.
-var installedFiles = []string{appPath, "LICENSE", cliPath, resticPath, "restic/LICENSE"}
+var installedFiles = []string{appPath, "LICENSE", cliPath, notifierPath, resticPath, "restic/LICENSE"}
 
 // ErrNewerInstalled means the installed version is newer than the one
 // running setup, which then changes nothing.
@@ -239,7 +241,7 @@ func (in *Installer) Install(ctx context.Context) (res InstallResult, err error)
 	if err := os.MkdirAll(in.StartMenuDir, 0o755); err != nil {
 		return res, err
 	}
-	if err := createShortcut(in.shortcut(), app, in.ProgramDir, "Back up this computer with Ouroboros"); err != nil {
+	if err := createShortcut(in.shortcut(), app, in.ProgramDir, "Back up this computer with Ouroboros", notice.AppID); err != nil {
 		return res, err
 	}
 	if changed, err := in.editPath(addPathEntry, true); err != nil {

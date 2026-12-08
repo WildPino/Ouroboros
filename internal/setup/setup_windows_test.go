@@ -24,6 +24,7 @@ import (
 
 	"github.com/WildPino/ouroboros/internal/config"
 	"github.com/WildPino/ouroboros/internal/lock"
+	"github.com/WildPino/ouroboros/internal/notice"
 	"github.com/WildPino/ouroboros/internal/payload"
 	platform "github.com/WildPino/ouroboros/internal/platform/windows"
 	"github.com/WildPino/ouroboros/internal/secret"
@@ -325,6 +326,9 @@ func TestInstallFresh(t *testing.T) {
 	}
 	if same, err := sameFile(got, e.tgt.path(appPath)); err != nil || !same {
 		t.Errorf("shortcut target = %q, %v; want %q", got, err, e.tgt.path(appPath))
+	}
+	if id, err := shortcutAppID(e.tgt.shortcut()); err != nil || id != notice.AppID {
+		t.Errorf("shortcut application ID = %q, %v", id, err)
 	}
 	if want := `%SystemRoot%\system32;C:\Tools;` + e.tgt.binDir(); e.path() != want {
 		t.Errorf("Path = %q, want %q", e.path(), want)
@@ -746,12 +750,15 @@ func TestShortcut(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "Program Files", "Ouroboros.exe")
 	lnk := filepath.Join(dir, "Ouroboros.lnk")
-	if err := createShortcut(lnk, target, filepath.Dir(target), "test"); err != nil {
+	if err := createShortcut(lnk, target, filepath.Dir(target), "test", "Test.App"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := shortcutTarget(lnk)
 	if err != nil || got != target {
 		t.Fatalf("target = %q, %v; want %q", got, err, target)
+	}
+	if id, err := shortcutAppID(lnk); err != nil || id != "Test.App" {
+		t.Fatalf("application ID = %q, %v", id, err)
 	}
 	if _, err := shortcutTarget(filepath.Join(dir, "missing.lnk")); err == nil {
 		t.Error("reading a missing shortcut succeeded")

@@ -35,6 +35,7 @@ Set-Location -LiteralPath $PSScriptRoot
 
 $CliPkg = './cmd/ouroboros'
 $AppPkg = './cmd/ouroboros-app'
+$NotifyPkg = './cmd/ouroboros-notify'
 $PayloadDir = 'internal/payload/files'
 # Build tool only: run with "go run", never a dependency of the program.
 $Winres = 'github.com/tc-hib/go-winres@v0.3.3'
@@ -155,13 +156,14 @@ function Get-PinnedRestic {
     return [pscustomobject]@{ Exe = $exe; Version = $pin.version }
 }
 
-# Build Ouroboros.exe embedding the command line at $Cli, the licenses and,
-# when given, restic; then check the embedded files with the hidden
-# diagnostic argument.
+# Build Ouroboros.exe embedding the command line at $Cli, the notifier at
+# $Notifier, the licenses and, when given, restic; then check the embedded
+# files with the hidden diagnostic argument.
 function Invoke-AppBuild {
-    param([string] $Version, [string] $Cli, [string] $Out, $Restic)
+    param([string] $Version, [string] $Cli, [string] $Notifier, [string] $Out, $Restic)
     $entries = @(
         @{ Path = 'bin/ouroboros.exe'; Source = $Cli; Version = (Get-CliVersion $Cli) },
+        @{ Path = 'bin/ouroboros-notify.exe'; Source = $Notifier; Version = '' },
         @{ Path = 'LICENSE'; Source = 'LICENSE'; Version = '' }
     )
     if ($Restic) {
@@ -188,7 +190,9 @@ function Invoke-Build {
     $v = Get-Version
     Invoke-GoBuild -Version $v -Out 'bin/ouroboros.exe' -Pkg $CliPkg
     Write-Host "built bin\ouroboros.exe ($v)"
-    Invoke-AppBuild -Version $v -Cli 'bin/ouroboros.exe' -Out 'bin/app/Ouroboros.exe'
+    Invoke-GoBuild -Version $v -Out 'bin/ouroboros-notify.exe' -Pkg $NotifyPkg -Windowed
+    Write-Host "built bin\ouroboros-notify.exe ($v)"
+    Invoke-AppBuild -Version $v -Cli 'bin/ouroboros.exe' -Notifier 'bin/ouroboros-notify.exe' -Out 'bin/app/Ouroboros.exe'
     Write-Host "built bin\app\Ouroboros.exe ($v, development build without restic)"
 }
 
@@ -226,6 +230,7 @@ function Get-ReleaseNames {
         Version = $v
         Stage   = Join-Path 'dist' $name
         Cli     = Join-Path (Join-Path 'dist' $name) 'ouroboros.exe'
+        Notify  = Join-Path (Join-Path 'dist' $name) 'ouroboros-notify.exe'
         Zip     = Join-Path 'dist' "$name.zip"
         ZipName = "$name.zip"
         App     = Join-Path 'dist' 'Ouroboros.exe'
@@ -238,6 +243,8 @@ function Invoke-ReleaseCli {
     if (Test-Path -LiteralPath $r.Stage) { Remove-Item -LiteralPath $r.Stage -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $r.Stage | Out-Null
     Invoke-GoBuild -Version $r.Version -Out $r.Cli -Pkg $CliPkg
+    # Next to ouroboros.exe, "ouroboros install" also sets up notifications.
+    Invoke-GoBuild -Version $r.Version -Out $r.Notify -Pkg $NotifyPkg -Windowed
     Copy-Item -LiteralPath 'ouroboros.example.toml', 'LICENSE', 'README.md', 'CHANGELOG.md' -Destination $r.Stage
     # The restore guide must be at hand when the machine that made the
     # backups is not, and the zip is the command line without the window.
@@ -248,14 +255,16 @@ function Invoke-ReleaseCli {
 
 function Invoke-ReleaseApp {
     $r = Get-ReleaseNames
-    if (-not (Test-Path -LiteralPath $r.Cli)) { throw "$($r.Cli) is missing; run release-cli first" }
+    foreach ($f in @($r.Cli, $r.Notify)) {
+        if (-not (Test-Path -LiteralPath $f)) { throw "$f is missing; run release-cli first" }
+    }
     # A command line from another commit would be embedded under the wrong
     # version.
     $cv = Get-CliVersion $r.Cli
     if ($cv -ne $r.Version) { throw "$($r.Cli) is version $cv, expected $($r.Version)" }
     if (Test-Path -LiteralPath $r.Zip) { Remove-Item -LiteralPath $r.Zip -Force }
     Compress-Archive -Path (Join-Path $r.Stage '*') -DestinationPath $r.Zip
-    Invoke-AppBuild -Version $r.Version -Cli $r.Cli -Out $r.App -Restic (Get-PinnedRestic)
+    Invoke-AppBuild -Version $r.Version -Cli $r.Cli -Notifier $r.Notify -Out $r.App -Restic (Get-PinnedRestic)
     Write-Host "created $($r.Zip)"
     Write-Host "created $($r.App)"
 }

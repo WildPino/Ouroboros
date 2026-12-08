@@ -119,6 +119,13 @@ func LiveSystem(waiting func()) System {
 			return platform.QueryTask(ctx, platform.TaskName)
 		},
 		DeleteTask: func(ctx context.Context) error {
+			// The notification task goes too; it may be missing, as after
+			// an installation without the notifier.
+			if st, err := platform.QueryTask(ctx, platform.NotifyTaskName); err == nil && st != platform.TaskMissing {
+				if err := platform.DeleteTask(ctx, platform.NotifyTaskName); err != nil {
+					return err
+				}
+			}
 			return platform.DeleteTask(ctx, platform.TaskName)
 		},
 		UnregisterSource:   logging.UnregisterSource,
