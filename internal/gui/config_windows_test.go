@@ -416,3 +416,28 @@ func TestJobsDelete(t *testing.T) {
 		}
 	}
 }
+
+func TestHoldRelease(t *testing.T) {
+	c := newConfigFixture(t)
+	if r := c.send(t, "hold.release", map[string]any{"force": true}); r.Error == nil || r.Error.Code != CodeInvalidArgument {
+		t.Errorf("unknown argument: %+v", r.Error)
+	}
+	release := "release-hold --json"
+	c.cli.results["status --json --no-snapshots"] = `{"running": true}`
+	if r := c.send(t, "hold.release", nil); r.Error == nil || r.Error.Code != CodeLocked || len(c.asked) != 0 {
+		t.Errorf("during a backup: %+v, asked %d times", r.Error, len(c.asked))
+	}
+	c.cli.results["status --json --no-snapshots"] = `{"running": false}`
+	if r := c.send(t, "hold.release", nil); r.Error == nil || r.Error.Code != CodeCancelled || len(c.asked) != 1 ||
+		!strings.Contains(c.asked[0], "delete old versions again") {
+		t.Errorf("without confirmation: %+v, asked %q", r.Error, c.asked)
+	}
+	if slices.Contains(c.cli.calls, release) {
+		t.Fatal("released without confirmation")
+	}
+	c.confirm = true
+	c.cli.results[release] = `{"hold": {"job": "documents"}, "released": true}`
+	if r := c.send(t, "hold.release", nil); r.Error != nil || string(r.Result) != `{"released":true}` {
+		t.Fatalf("release %+v %s", r.Error, r.Result)
+	}
+}

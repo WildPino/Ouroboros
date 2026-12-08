@@ -71,6 +71,9 @@ export const api = Object.freeze({
   backupNow: (job) => call("job.backupNow", { job }),
   pause: () => call("task.pause"),
   resume: () => call("task.resume"),
+  // Go asks for confirmation in a native dialog before deletion is allowed
+  // again.
+  releaseHold: () => call("hold.release"),
   snapshots: (job) => call("snapshots.list", { job }),
   listFolder: (snapshot, folder) => call("snapshots.ls", { snapshot, folder: folder || "" }),
   config: () => call("config.get"),

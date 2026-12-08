@@ -369,6 +369,26 @@ button.danger {
   margin-top: 8px;
 }
 
+.hold {
+  border: 2px solid var(--error);
+  border-radius: 4px;
+  padding: 8px 12px 12px;
+  margin: 16px 0;
+}
+
+.hold h2 {
+  margin: 0 0 4px;
+  color: var(--error);
+}
+
+.hold p {
+  margin: 4px 0;
+}
+
+.hold .buttons {
+  margin-top: 8px;
+}
+
 .list {
   list-style: none;
   padding: 0;

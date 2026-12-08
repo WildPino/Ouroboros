@@ -39,6 +39,7 @@ func (b *Bridge) table() map[string]handler {
 		"job.backupNow":          b.backupNow,
 		"task.pause":             b.pauseResume("pause"),
 		"task.resume":            b.pauseResume("resume"),
+		"hold.release":           b.holdRelease,
 		"snapshots.list":         b.snapshotsList,
 		"snapshots.ls":           b.snapshotsLs,
 		"config.get":             b.configGet,
@@ -150,6 +151,36 @@ func (b *Bridge) pauseResume(command string) handler {
 		}
 		return b.deps.CLI.Run(ctx, []string{command, "--json"}, nil, nil)
 	}
+}
+
+// holdRelease allows automatic deletion again after an unusual backup
+// (DESIGN.md §3.10), once the user confirmed in a native dialog.
+func (b *Bridge) holdRelease(ctx context.Context, raw json.RawMessage) (any, error) {
+	if _, err := args[noArgs](raw); err != nil {
+		return nil, err
+	}
+	if b.runInProgress(ctx) {
+		return nil, &Error{Code: CodeLocked, Message: "A backup is running."}
+	}
+	q := "Allow Ouroboros to delete old versions again?\n\n" +
+		"Continue only if you expected the large change. When room is needed, the oldest versions are deleted, " +
+		"including those made before the change."
+	if !b.confirm(ctx, q) {
+		return nil, &Error{Code: CodeCancelled, Message: "Nothing was changed."}
+	}
+	out, err := b.deps.CLI.Run(ctx, []string{"release-hold", "--json"}, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Released bool `json:"released"`
+	}
+	if err := json.Unmarshal(out, &r); err != nil {
+		return nil, err
+	}
+	return struct {
+		Released bool `json:"released"`
+	}{r.Released}, nil
 }
 
 func (b *Bridge) snapshotsList(ctx context.Context, raw json.RawMessage) (any, error) {

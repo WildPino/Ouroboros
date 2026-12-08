@@ -44,6 +44,16 @@ export const text = Object.freeze({
   noVersions: "No versions yet.",
   recentProblems: "Recent problems",
   noProblems: "None.",
+  unusualRecord: "far more than usual was added; automatic deletion of old versions stopped",
+  holdTitle: (job) => `${job} changed far more than usual`,
+  holdAdded: (added, typical) =>
+    `The last backup added ${added}, usually about ${typical}. Automatic deletion of old versions is stopped until you check.`,
+  holdFilled: (added, typical) =>
+    `A backup wrote ${added} until the backup drive was full, usually about ${typical}. Automatic deletion of old versions is stopped until you check.`,
+  holdAdvice: (when) =>
+    `If you did not expect this, your files may have been damaged or encrypted: do not continue, and restore them from a version made before ${when}.`,
+  holdRestore: "Restore...",
+  holdRelease: "It was expected, continue",
   showAll: "Show all",
   kinds: {
     reclaim: "Making space",

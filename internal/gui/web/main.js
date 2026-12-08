@@ -136,7 +136,9 @@ export function startMain(root, info) {
     try {
       await f();
     } catch (e) {
-      s.message = e instanceof BridgeError && e.code === "locked" ? text.backupRunning : e.message;
+      if (!(e instanceof BridgeError && e.code === "cancelled")) {
+        s.message = e instanceof BridgeError && e.code === "locked" ? text.backupRunning : e.message;
+      }
     } finally {
       s.busy = false;
     }
@@ -160,6 +162,9 @@ export function startMain(root, info) {
       parts.push(el("p", { class: "error" }, text.statusStale(s.error)));
     }
     parts.push(automaticLine(st));
+    if (st.hold) {
+      parts.push(holdBox(st.hold));
+    }
     if (st.running) {
       parts.push(el("p", { class: "muted" }, text.backupRunning));
     }
@@ -182,6 +187,24 @@ export function startMain(root, info) {
     parts.push(...driveSection(st));
     parts.push(...problemsSection(st));
     show(root, ...parts);
+  }
+
+  // The deletion hold after an unusual backup (DESIGN.md §3.10).
+  function holdBox(h) {
+    const restore = el("button", { type: "button" }, text.holdRestore);
+    restore.addEventListener("click", showRestore);
+    const release = el("button", { type: "button", disabled: s.busy }, text.holdRelease);
+    release.addEventListener("click", () => act(api.releaseHold));
+    const added = formatBytes(h.added_bytes);
+    const typical = formatBytes(h.typical_bytes);
+    return el(
+      "section",
+      { class: "hold", role: "alert" },
+      el("h2", {}, text.holdTitle(h.job)),
+      el("p", {}, h.snapshot_id ? text.holdAdded(added, typical) : text.holdFilled(added, typical)),
+      el("p", {}, text.holdAdvice(formatWhen(h.since))),
+      el("div", { class: "buttons" }, restore, release),
+    );
   }
 
   function automaticLine(st) {
@@ -388,6 +411,9 @@ export function problemList(records) {
 
 function problemText(r) {
   const what = r.kind === "backup" && r.job ? r.job : text.kinds[r.kind] || r.kind;
+  if (r.unusual && !r.error) {
+    return `${what}: ${text.unusualRecord}`;
+  }
   let detail = r.error;
   if (!detail) {
     detail = r.kind === "backup" ? text.filesNotRead(r.warnings || 0) : text.warnings(r.warnings || 0);
