@@ -267,4 +267,5 @@ If Ouroboros is useful to you, a star on GitHub helps other people find it.
 
 ## License
 
-MIT (see [LICENSE](LICENSE)).
+MIT (see [LICENSE](LICENSE)). The licenses of the libraries built into
+Ouroboros are installed with it, in `THIRD-PARTY-NOTICES.txt`.

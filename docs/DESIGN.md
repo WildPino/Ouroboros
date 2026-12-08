@@ -611,6 +611,14 @@ release workflow and checked against a SHA-256 recorded in the repository. Its
 BSD-2-Clause license is installed next to it. A development build embeds no
 restic and uses `restic_path` or `PATH` as today.
 
+The licenses of everything compiled into the three programs (the Go
+standard library, every linked module, the copy of go-webview2) ask for
+their notices to travel with the binaries. `build.ps1` collects them from
+the module cache into `THIRD-PARTY-NOTICES.txt` at every build, which setup
+installs next to `LICENSE` and the zip of the command line includes. A
+module without a license file stops the build, so a new dependency cannot
+ship without its notice.
+
 ### 12.3 Privileges
 
 `Ouroboros.exe` carries a manifest that requires administrator rights, so
@@ -668,6 +676,7 @@ administrator account approved the prompt.
   C:\Program Files\Ouroboros\
     Ouroboros.exe              window, setup, uninstaller
     LICENSE
+    THIRD-PARTY-NOTICES.txt    licenses of the Go code built in
     bin\ouroboros.exe          command line, on the machine PATH
     bin\ouroboros-notify.exe   notifications (§3.11)
     restic\restic.exe          not on PATH, so it never hides another restic

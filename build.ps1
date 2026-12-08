@@ -156,15 +156,61 @@ function Get-PinnedRestic {
     return [pscustomobject]@{ Exe = $exe; Version = $pin.version }
 }
 
+# Write to $Out the licenses of everything compiled into the three
+# programs: the Go standard library, every module they link and the copy of
+# go-webview2. Their licenses ask for the notices to travel with the
+# binaries. A module without a license file stops the build, so a new
+# dependency cannot be shipped without its notice.
+function Write-ThirdPartyNotices {
+    param([string] $Out)
+    $env:GOOS = 'windows'
+    try {
+        $mods = & go list -deps -f '{{if .Module}}{{if not .Module.Main}}{{.Module.Path}}|{{.Module.Version}}|{{.Module.Dir}}{{end}}{{end}}' $CliPkg $AppPkg $NotifyPkg
+        if ($LASTEXITCODE -ne 0) { throw 'go list of the modules failed' }
+        $pkgs = & go list -deps -f '{{.ImportPath}}' $CliPkg $AppPkg $NotifyPkg
+        if ($LASTEXITCODE -ne 0) { throw 'go list of the packages failed' }
+    } finally {
+        Remove-Item Env:GOOS -ErrorAction SilentlyContinue
+    }
+    $entries = @([pscustomobject]@{ Name = "Go standard library, $((& go env GOVERSION).Trim())"; Dir = (& go env GOROOT).Trim() })
+    if ($pkgs | Where-Object { $_ -like 'github.com/WildPino/ouroboros/third_party/go-webview2*' }) {
+        $entries += [pscustomobject]@{ Name = 'github.com/jchv/go-webview2, copied in third_party/go-webview2'; Dir = 'third_party/go-webview2' }
+    }
+    foreach ($m in ($mods | Where-Object { $_ } | Sort-Object -Unique)) {
+        $path, $ver, $dir = $m -split '\|', 3
+        $entries += [pscustomobject]@{ Name = "$path $ver"; Dir = $dir }
+    }
+    $sb = New-Object Text.StringBuilder
+    [void]$sb.AppendLine('Ouroboros includes the software listed below, under the licenses that follow.')
+    [void]$sb.AppendLine('restic, which Ouroboros.exe installs, has its own license in restic\LICENSE.')
+    foreach ($e in $entries) {
+        $files = @(Get-ChildItem -LiteralPath $e.Dir -File | Where-Object { $_.Name -match '^(LICEN[CS]E|COPYING|NOTICE|PATENTS)' } | Sort-Object Name)
+        if ($files.Count -eq 0) { throw "no license file for $($e.Name) in $($e.Dir)" }
+        foreach ($f in $files) {
+            [void]$sb.AppendLine()
+            [void]$sb.AppendLine('=' * 72)
+            [void]$sb.AppendLine("$($e.Name): $($f.Name)")
+            [void]$sb.AppendLine('=' * 72)
+            [void]$sb.AppendLine()
+            [void]$sb.AppendLine(([IO.File]::ReadAllText($f.FullName)).TrimEnd())
+        }
+    }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Out) | Out-Null
+    # CRLF, so that Notepad shows it as written.
+    $text = $sb.ToString().Replace("`r`n", "`n").Replace("`n", "`r`n")
+    [IO.File]::WriteAllText((Join-Path $PSScriptRoot $Out), $text, (New-Object Text.UTF8Encoding($false)))
+}
+
 # Build Ouroboros.exe embedding the command line at $Cli, the notifier at
-# $Notifier, the licenses and, when given, restic; then check the embedded
-# files with the hidden diagnostic argument.
+# $Notifier, the licenses (third-party notices at $Notices) and, when given,
+# restic; then check the embedded files with the hidden diagnostic argument.
 function Invoke-AppBuild {
-    param([string] $Version, [string] $Cli, [string] $Notifier, [string] $Out, $Restic)
+    param([string] $Version, [string] $Cli, [string] $Notifier, [string] $Notices, [string] $Out, $Restic)
     $entries = @(
         @{ Path = 'bin/ouroboros.exe'; Source = $Cli; Version = (Get-CliVersion $Cli) },
         @{ Path = 'bin/ouroboros-notify.exe'; Source = $Notifier; Version = '' },
-        @{ Path = 'LICENSE'; Source = 'LICENSE'; Version = '' }
+        @{ Path = 'LICENSE'; Source = 'LICENSE'; Version = '' },
+        @{ Path = 'THIRD-PARTY-NOTICES.txt'; Source = $Notices; Version = '' }
     )
     if ($Restic) {
         $entries += @{ Path = 'restic/restic.exe'; Source = $Restic.Exe; Version = $Restic.Version }
@@ -192,7 +238,8 @@ function Invoke-Build {
     Write-Host "built bin\ouroboros.exe ($v)"
     Invoke-GoBuild -Version $v -Out 'bin/ouroboros-notify.exe' -Pkg $NotifyPkg -Windowed
     Write-Host "built bin\ouroboros-notify.exe ($v)"
-    Invoke-AppBuild -Version $v -Cli 'bin/ouroboros.exe' -Notifier 'bin/ouroboros-notify.exe' -Out 'bin/app/Ouroboros.exe'
+    Write-ThirdPartyNotices 'bin/THIRD-PARTY-NOTICES.txt'
+    Invoke-AppBuild -Version $v -Cli 'bin/ouroboros.exe' -Notifier 'bin/ouroboros-notify.exe' -Notices 'bin/THIRD-PARTY-NOTICES.txt' -Out 'bin/app/Ouroboros.exe'
     Write-Host "built bin\app\Ouroboros.exe ($v, development build without restic)"
 }
 
@@ -231,6 +278,7 @@ function Get-ReleaseNames {
         Stage   = Join-Path 'dist' $name
         Cli     = Join-Path (Join-Path 'dist' $name) 'ouroboros.exe'
         Notify  = Join-Path (Join-Path 'dist' $name) 'ouroboros-notify.exe'
+        Notices = Join-Path (Join-Path 'dist' $name) 'THIRD-PARTY-NOTICES.txt'
         Zip     = Join-Path 'dist' "$name.zip"
         ZipName = "$name.zip"
         App     = Join-Path 'dist' 'Ouroboros.exe'
@@ -245,6 +293,7 @@ function Invoke-ReleaseCli {
     Invoke-GoBuild -Version $r.Version -Out $r.Cli -Pkg $CliPkg
     # Next to ouroboros.exe, "ouroboros install" also sets up notifications.
     Invoke-GoBuild -Version $r.Version -Out $r.Notify -Pkg $NotifyPkg -Windowed
+    Write-ThirdPartyNotices $r.Notices
     Copy-Item -LiteralPath 'ouroboros.example.toml', 'LICENSE', 'README.md', 'CHANGELOG.md' -Destination $r.Stage
     # The restore guide must be at hand when the machine that made the
     # backups is not, and the zip is the command line without the window.
@@ -255,7 +304,7 @@ function Invoke-ReleaseCli {
 
 function Invoke-ReleaseApp {
     $r = Get-ReleaseNames
-    foreach ($f in @($r.Cli, $r.Notify)) {
+    foreach ($f in @($r.Cli, $r.Notify, $r.Notices)) {
         if (-not (Test-Path -LiteralPath $f)) { throw "$f is missing; run release-cli first" }
     }
     # A command line from another commit would be embedded under the wrong
@@ -264,7 +313,7 @@ function Invoke-ReleaseApp {
     if ($cv -ne $r.Version) { throw "$($r.Cli) is version $cv, expected $($r.Version)" }
     if (Test-Path -LiteralPath $r.Zip) { Remove-Item -LiteralPath $r.Zip -Force }
     Compress-Archive -Path (Join-Path $r.Stage '*') -DestinationPath $r.Zip
-    Invoke-AppBuild -Version $r.Version -Cli $r.Cli -Notifier $r.Notify -Out $r.App -Restic (Get-PinnedRestic)
+    Invoke-AppBuild -Version $r.Version -Cli $r.Cli -Notifier $r.Notify -Notices $r.Notices -Out $r.App -Restic (Get-PinnedRestic)
     Write-Host "created $($r.Zip)"
     Write-Host "created $($r.App)"
 }

@@ -34,7 +34,7 @@ const (
 
 // installedFiles lists every file setup may write below ProgramDir, so
 // that uninstall removes them whichever version wrote them.
-var installedFiles = []string{appPath, "LICENSE", cliPath, notifierPath, resticPath, "restic/LICENSE"}
+var installedFiles = []string{appPath, "LICENSE", "THIRD-PARTY-NOTICES.txt", cliPath, notifierPath, resticPath, "restic/LICENSE"}
 
 // ErrNewerInstalled means the installed version is newer than the one
 // running setup, which then changes nothing.

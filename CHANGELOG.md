@@ -22,6 +22,9 @@ All notable changes are listed here. The format follows
   second scheduled task runs the new `ouroboros-notify.exe` for the
   signed-in user, without administrator rights; Windows Settings can turn
   the notifications off.
+- `THIRD-PARTY-NOTICES.txt`, installed next to `LICENSE` and included in
+  the command line zip, with the licenses of the libraries built into
+  Ouroboros.
 
 ### Fixed
 
@@ -30,6 +33,9 @@ All notable changes are listed here. The format follows
   more than they would add, and on a full drive removed old versions for it.
   The first backup, the first after a change of folders or excludes, and
   unusual backups no longer count.
+- The folder picker of the window could, rarely, fail or close the window:
+  Windows could write the chosen folder to a stale address after the
+  program's memory moved.
 
 ## [0.2.1] - 2026-11-30
 
