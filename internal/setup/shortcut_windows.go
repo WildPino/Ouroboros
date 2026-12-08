@@ -72,9 +72,29 @@ const (
 
 type comObject struct{ p unsafe.Pointer }
 
-func (o comObject) call(method int, args ...uintptr) error {
+// call invokes a method of the object. Addresses are passed as
+// unsafe.Pointer and become numbers only here: an address converted
+// earlier would go stale if the goroutine stack moved before the call, and
+// the method would write to the old stack. Held in an interface, what they
+// point to stays on the heap, which does not move.
+func (o comObject) call(method int, args ...any) error {
+	a := make([]uintptr, 1, 1+len(args))
+	a[0] = uintptr(o.p)
+	for _, x := range args {
+		switch v := x.(type) {
+		case unsafe.Pointer:
+			a = append(a, uintptr(v))
+		case int:
+			a = append(a, uintptr(v))
+		case uint32:
+			a = append(a, uintptr(v))
+		default:
+			return fmt.Errorf("COM call: unsupported argument type %T", x)
+		}
+	}
 	vtbl := *(**[32]uintptr)(o.p)
-	hr, _, _ := syscall.SyscallN(vtbl[method], append([]uintptr{uintptr(o.p)}, args...)...)
+	hr, _, _ := syscall.SyscallN(vtbl[method], a...)
+	runtime.KeepAlive(args)
 	if int32(hr) < 0 {
 		return windows.Errno(hr)
 	}
@@ -107,7 +127,7 @@ func withShellLink(fn func(link, file comObject) error) error {
 	l := comObject{link}
 	defer l.release()
 	var file unsafe.Pointer
-	if err := l.call(vtQueryInterface, uintptr(unsafe.Pointer(&iidIPersistFile)), uintptr(unsafe.Pointer(&file))); err != nil {
+	if err := l.call(vtQueryInterface, unsafe.Pointer(&iidIPersistFile), unsafe.Pointer(&file)); err != nil {
 		return fmt.Errorf("query IPersistFile: %w", err)
 	}
 	f := comObject{file}
@@ -126,7 +146,7 @@ func createShortcut(lnk, target, workDir, description, appID string) error {
 		}
 		strs[s] = p
 	}
-	ptr := func(s string) uintptr { return uintptr(unsafe.Pointer(strs[s])) }
+	ptr := func(s string) unsafe.Pointer { return unsafe.Pointer(strs[s]) }
 	err := withShellLink(func(link, file comObject) error {
 		steps := []struct {
 			what string
@@ -152,14 +172,14 @@ func createShortcut(lnk, target, workDir, description, appID string) error {
 
 func setAppID(link comObject, id *uint16) error {
 	var store unsafe.Pointer
-	if err := link.call(vtQueryInterface, uintptr(unsafe.Pointer(&iidIPropertyStore)), uintptr(unsafe.Pointer(&store))); err != nil {
+	if err := link.call(vtQueryInterface, unsafe.Pointer(&iidIPropertyStore), unsafe.Pointer(&store)); err != nil {
 		return fmt.Errorf("query IPropertyStore: %w", err)
 	}
 	s := comObject{store}
 	defer s.release()
 	// SetValue copies the string.
 	v := propVariant{vt: vtLPWSTR, val: unsafe.Pointer(id)}
-	if err := s.call(psSetValue, uintptr(unsafe.Pointer(&pkeyAppUserModelID)), uintptr(unsafe.Pointer(&v))); err != nil {
+	if err := s.call(psSetValue, unsafe.Pointer(&pkeyAppUserModelID), unsafe.Pointer(&v)); err != nil {
 		return err
 	}
 	return s.call(psCommit)
@@ -173,17 +193,17 @@ func shortcutAppID(lnk string) (string, error) {
 	}
 	var id string
 	err = withShellLink(func(link, file comObject) error {
-		if err := file.call(pfLoad, uintptr(unsafe.Pointer(name)), 0); err != nil {
+		if err := file.call(pfLoad, unsafe.Pointer(name), 0); err != nil {
 			return fmt.Errorf("load shortcut %s: %w", lnk, err)
 		}
 		var store unsafe.Pointer
-		if err := link.call(vtQueryInterface, uintptr(unsafe.Pointer(&iidIPropertyStore)), uintptr(unsafe.Pointer(&store))); err != nil {
+		if err := link.call(vtQueryInterface, unsafe.Pointer(&iidIPropertyStore), unsafe.Pointer(&store)); err != nil {
 			return fmt.Errorf("query IPropertyStore: %w", err)
 		}
 		s := comObject{store}
 		defer s.release()
 		var v propVariant
-		if err := s.call(psGetValue, uintptr(unsafe.Pointer(&pkeyAppUserModelID)), uintptr(unsafe.Pointer(&v))); err != nil {
+		if err := s.call(psGetValue, unsafe.Pointer(&pkeyAppUserModelID), unsafe.Pointer(&v)); err != nil {
 			return err
 		}
 		if v.vt == vtLPWSTR && v.val != nil {
@@ -205,10 +225,10 @@ func shortcutTarget(lnk string) (string, error) {
 	buf := make([]uint16, windows.MAX_LONG_PATH)
 	const slgpRawPath = 4
 	err = withShellLink(func(link, file comObject) error {
-		if err := file.call(pfLoad, uintptr(unsafe.Pointer(name)), 0); err != nil {
+		if err := file.call(pfLoad, unsafe.Pointer(name), 0); err != nil {
 			return fmt.Errorf("load shortcut %s: %w", lnk, err)
 		}
-		return link.call(slGetPath, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), 0, slgpRawPath)
+		return link.call(slGetPath, unsafe.Pointer(&buf[0]), len(buf), 0, slgpRawPath)
 	})
 	runtime.KeepAlive(name)
 	if err != nil {
