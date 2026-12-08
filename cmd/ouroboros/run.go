@@ -81,6 +81,15 @@ func runRun(ctx context.Context, opts *options, ropts scheduler.Options, d repoD
 		fmt.Fprintln(opts.stdout, "Another ouroboros process is running; nothing to do.")
 		return nil
 	}
+	if elevated, eerr := d.isElevated(); eerr == nil && elevated {
+		// Also after a failure to open the repository, such as an
+		// unplugged backup drive, which is what the alerts must report.
+		defer func() {
+			if cfg, cerr := config.Load(opts.configPath); cerr == nil {
+				publishNotices(cfg, opts.configPath, d.openEvents, time.Now(), opts.stderr, nil)
+			}
+		}()
+	}
 	if err != nil {
 		return err
 	}

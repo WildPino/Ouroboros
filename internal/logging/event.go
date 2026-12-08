@@ -15,6 +15,9 @@ const Source = "Ouroboros"
 const (
 	EventWarning = 2
 	EventError   = 3
+	// EventNotices is an information event written when the problems to
+	// notify change; it starts the notification task (DESIGN.md §3.11).
+	EventNotices = 100
 )
 
 // EventSink receives the warnings and errors to report.

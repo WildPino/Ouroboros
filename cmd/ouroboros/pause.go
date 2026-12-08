@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/WildPino/ouroboros/internal/config"
+	"github.com/WildPino/ouroboros/internal/notice"
 	"github.com/WildPino/ouroboros/internal/platform/windows"
 )
 
@@ -68,6 +71,21 @@ func runPause(ctx context.Context, opts *options, d installDeps, pause bool) err
 			return err
 		}
 	}
+	// The notifier reports a pause that lasts; a configuration that does
+	// not load leaves the alerts as the last run computed them.
+	cfg, err := config.Load(opts.configPath)
+	if err != nil {
+		cfg = nil
+	}
+	now := d.now()
+	publishNotices(cfg, opts.configPath, nil, now, opts.stderr, func(f *notice.File) {
+		switch {
+		case !pause:
+			f.PausedSince = time.Time{}
+		case f.PausedSince.IsZero():
+			f.PausedSince = now
+		}
+	})
 	if opts.out != nil {
 		opts.out.result(pauseOut{Paused: pause})
 		return nil

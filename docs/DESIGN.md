@@ -300,6 +300,66 @@ hold and the snapshots a reclaim would forget now. It never ends by itself:
 during an attack the damage keeps going, and a time limit would let it reach
 the old versions.
 
+### 3.11 Notifications
+
+Backups that stop silently are found only when a restore is needed. Problems
+that need the user are therefore shown as Windows notifications, even when
+nobody opens the window.
+
+Every run, and `install`, `pause`, `resume` and `release-hold`, computes the
+alerts and writes them to `notices\alerts.json` in the configuration
+directory:
+
+| Alert | When |
+|---|---|
+| `hold` | a deletion hold is in force (§3.10) |
+| `failing` | a job's last attempt failed and its last success, or its first attempt if it never succeeded, is more than 1 day old |
+| `stale` | a job has no success for `max(3 × interval, 1 day)` without failing: the runs could not even try, as with the backup drive unplugged |
+| `check_failed` | the last repository check found problems |
+
+The file holds job names, times and kinds, and when `pause` paused the
+automatic backups; no paths and no error text. Its folder is readable by
+local users (`BUILTIN\Users`) and writable only by SYSTEM and
+Administrators; the configuration directory around it stays closed, and
+users reach the file by its full path. A run also writes it when it could
+not open the repository, the case it must report. When the set of alerts
+or the pause changes, the run writes event 100 (information) to the Event
+Log.
+
+A second scheduled task, `\Ouroboros\Notify`, runs
+`bin\ouroboros-notify.exe --config PATH` for the group `BUILTIN\Users`, in
+the session of each signed-in user, with that user's rights: 10 minutes
+after sign-in, so that a computer that was off has run first; every day at
+18:00, or as soon as possible after; and on event 100, so a new problem is
+shown within a minute. `ouroboros-notify.exe` is a windowed program (no
+console flash) with an `asInvoker` manifest. It reads the file and adds two
+alerts of its own:
+
+- `paused`: automatic backups paused for more than 7 days; while paused,
+  `failing` and `stale` are expected and not shown;
+- `silent`: no run has written the file for 2 days, and Windows has been
+  on for more than 1 hour: the scheduled run does not run.
+
+It shows one notification for the alerts not shown in the last 20 hours,
+led by the most serious, and records what it showed in
+`%LOCALAPPDATA%\Ouroboros\notified.json`. An alert no longer in force is
+forgotten and shown again if it returns. The notifier never needs the
+password or the repository.
+
+Windows shows notifications only for a known application ID,
+`SirProjects.Ouroboros`: the Start menu shortcut that setup creates carries
+it, and a click on a notification opens Ouroboros. Without the shortcut, as
+after an installation from the command line, the notifier registers the ID
+for the user (`HKCU\Software\Classes\AppUserModelId`) with the display name.
+Windows Settings turns the notifications off per application, so there is
+no option for it.
+
+The notifications are shown through `git.sr.ht/~jackmordaunt/go-toast/v2`
+(MIT or Unlicense, pure Go), with its COM path only: not its PowerShell
+fallback, which writes a script to the temporary folder and runs it, and
+not its activation registration, whose COM class is shared by every program
+using the library.
+
 ## 4. Scheduling
 
 - One Windows scheduled task, `\Ouroboros\Tick`, runs `ouroboros run` every
@@ -308,6 +368,9 @@ the old versions.
   (default) the task does not start on battery power; a run already in
   progress is never stopped by unplugging, since restic would be killed and
   the work lost.
+- A second task, `\Ouroboros\Notify`, shows notifications in the session of
+  each signed-in user (§3.11). `install` registers both; `pause` and
+  `resume` change only the first.
 - `ouroboros run` acquires a global named mutex `Global\Ouroboros`; if already
   held, it exits immediately with code 0 (another run in progress). The
   mutex is created with access for SYSTEM and Administrators only, so that
@@ -343,6 +406,7 @@ Stored in `%ProgramData%\Ouroboros\`:
 | `state.json` | per job: last attempt, last success, last error; maintenance timestamps; the deletion hold (§3.10), if any |
 | `history.jsonl` | one line per backup/reclaim/prune/check with stats (used by the predictor and `status`) |
 | `logs\` | rotated log files |
+| `notices\alerts.json` | the alerts for notifications (§3.11); the only file local users can read |
 
 All writes to `state.json` are atomic (write temp file, flush, rename).
 `history.jsonl` is append-only; corrupted trailing lines are ignored on read.
@@ -408,7 +472,8 @@ affected.
 ## 9. Logging and reporting
 
 - Structured logs (`log/slog`), text format in files, rotation by size and age.
-- Errors and warnings also go to the Windows Event Log, source `Ouroboros`.
+- Errors and warnings also go to the Windows Event Log, source `Ouroboros`;
+  event 100 (information) marks a change of the alerts to notify (§3.11).
 - `ouroboros status` shows: per job last success/failure, next due time,
   snapshot count, oldest snapshot date (history depth), partition usage,
   repository size, predicted next growth, the deletion hold (§3.10).
@@ -531,7 +596,8 @@ it cannot read a password from the console). Therefore:
 - `ouroboros.exe` is the command line, a console program, as today. The
   scheduled task runs it.
 - `Ouroboros.exe` is a windowed program: the window, the setup and the
-  uninstaller. It embeds `ouroboros.exe` and `restic.exe` and writes them out
+  uninstaller. It embeds `ouroboros.exe`, `ouroboros-notify.exe` (§3.11) and
+  `restic.exe` and writes them out
   during setup. It never runs restic itself: every action that touches the
   repository runs the installed `ouroboros.exe` with the same commands a user
   would type, with `--json` output for the window to read. One code path,
@@ -600,10 +666,11 @@ administrator account approved the prompt.
 
   ```
   C:\Program Files\Ouroboros\
-    Ouroboros.exe        window, setup, uninstaller
+    Ouroboros.exe              window, setup, uninstaller
     LICENSE
-    bin\ouroboros.exe    command line, on the machine PATH
-    restic\restic.exe    not on PATH, so it never hides another restic
+    bin\ouroboros.exe          command line, on the machine PATH
+    bin\ouroboros-notify.exe   notifications (§3.11)
+    restic\restic.exe          not on PATH, so it never hides another restic
     restic\LICENSE
   ```
 - Configuration, password, state and logs: `C:\ProgramData\Ouroboros\`, as
@@ -803,11 +870,13 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
      run with `go run` from `build.ps1` and the release workflow. It turns a
      `winres/winres.json` per executable into `rsrc_windows_amd64.syso`
      files that `go build` links in: manifest (`requireAdministrator` for
-     `Ouroboros.exe`, `asInvoker` for `ouroboros.exe`), icon, and version
+     `Ouroboros.exe`, `asInvoker` for `ouroboros.exe` and
+     `ouroboros-notify.exe`), icon, and version
      information with the release version. It is a build tool only and adds
      nothing to the program's dependencies. The generated `.syso` files are
      build output and are not committed.
-   - `ouroboros.exe` and `restic.exe` are stored gzip-compressed (standard
+   - `ouroboros.exe`, `ouroboros-notify.exe` and `restic.exe` are stored
+     gzip-compressed (standard
      library) inside `Ouroboros.exe` and extracted only by install and
      update, each checked against its SHA-256 after extraction.
    - `build.ps1` stages the files to embed, with a manifest of their install

@@ -54,6 +54,7 @@ type installDeps struct {
 	tempDir          func() string
 	registerSource   func() error
 	unregisterSource func() error
+	findNotifier     func(exe string) (string, bool)
 }
 
 func defaultInstallDeps() installDeps {
@@ -68,6 +69,7 @@ func defaultInstallDeps() installDeps {
 		tempDir:          os.TempDir,
 		registerSource:   logging.RegisterSource,
 		unregisterSource: logging.UnregisterSource,
+		findNotifier:     findNotifier,
 	}
 }
 
@@ -78,6 +80,8 @@ func newInstallCmd(opts *options) *cobra.Command {
 		Long: "Register the scheduled task " + windows.TaskName + ", which runs \"ouroboros run\" as\n" +
 			"SYSTEM every schedule.tick, catching up on runs missed while the computer was off,\n" +
 			"and registers the Event Log source " + logging.Source + " when logging.event_log is on.\n" +
+			"With " + notifierName + " next to ouroboros.exe it also registers " + windows.NotifyTaskName + ",\n" +
+			"which shows Windows notifications to the signed-in users about backups that need attention.\n" +
 			"Running install again updates the task and keeps a pause. Must be run as Administrator.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -89,8 +93,8 @@ func newInstallCmd(opts *options) *cobra.Command {
 func newUninstallCmd(opts *options) *cobra.Command {
 	return supportsJSON(&cobra.Command{
 		Use:   "uninstall",
-		Short: "Remove the scheduled task",
-		Long: "Remove the scheduled task " + windows.TaskName + ". The repository, the configuration\n" +
+		Short: "Remove the scheduled tasks",
+		Long: "Remove the scheduled tasks " + windows.TaskName + " and " + windows.NotifyTaskName + ". The repository, the configuration\n" +
 			"and the stored password are left untouched.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -186,16 +190,28 @@ func runInstall(ctx context.Context, opts *options, d installDeps) error {
 	if err := d.tasks.Create(ctx, windows.TaskName, def); err != nil {
 		return err
 	}
+	notifyTask, nw, err := installNotifyTask(ctx, d, cfg, exe, cfgPath)
+	if err != nil {
+		return err
+	}
+	warnings = append(warnings, nw...)
+	// The notifier finds a file from the start; every run updates it.
+	publishNotices(cfg, cfgPath, nil, d.now(), opts.stderr, nil)
 	if opts.out != nil {
 		if warnings == nil {
 			warnings = []string{}
 		}
-		opts.out.result(installOut{Task: windows.TaskName, Command: exe, Paused: paused, Warnings: warnings})
+		opts.out.result(installOut{Task: windows.TaskName, Command: exe, Paused: paused, NotifyTask: notifyTask, Warnings: warnings})
 	} else {
 		fmt.Fprintf(opts.stdout, "Installed scheduled task %s: runs every %s as SYSTEM.\n", windows.TaskName, cfg.Schedule.Tick.Std())
 		fmt.Fprintf(opts.stdout, "  %s run --config \"%s\"\n", exe, cfgPath)
 		if paused {
 			fmt.Fprintln(opts.stdout, `The task stays paused, as it was; "ouroboros resume" restarts automatic backups.`)
+		}
+		if notifyTask != "" {
+			fmt.Fprintf(opts.stdout, "Installed scheduled task %s: shows Windows notifications to the signed-in users.\n", notifyTask)
+		} else {
+			fmt.Fprintf(opts.stdout, "No Windows notifications: %s is not next to ouroboros.exe.\n", notifierName)
 		}
 	}
 	if len(warnings) > 0 {
@@ -251,8 +267,53 @@ func installWarnings(d installDeps, exe, resticExe, cfgPath string) []string {
 	return out
 }
 
+// installNotifyTask registers the notification task when
+// ouroboros-notify.exe is next to exe, and otherwise removes one left from
+// an earlier installation, which would start a missing file. It returns
+// the task name, or "" without the notifier.
+func installNotifyTask(ctx context.Context, d installDeps, cfg *config.Config, exe, cfgPath string) (string, []string, error) {
+	nexe, ok := d.findNotifier(exe)
+	if !ok {
+		return "", nil, deleteTaskIfPresent(ctx, d, windows.NotifyTaskName)
+	}
+	var warnings []string
+	if writers, err := d.untrustedWriters(nexe); err != nil {
+		warnings = append(warnings, fmt.Sprintf("cannot check the permissions of %s: %v", nexe, err))
+	} else if len(writers) > 0 {
+		warnings = append(warnings, fmt.Sprintf("%s can be modified by %v, and the notification task runs it for every signed-in user: "+
+			"move it to a folder only administrators can change, such as Program Files", nexe, writers))
+	}
+	spec := windows.NotifyTaskSpec{
+		Command:     nexe,
+		Arguments:   `--config "` + cfgPath + `"`,
+		Description: "Shows Windows notifications about Ouroboros backups that need attention.",
+	}
+	if cfg.Logging.EventLog {
+		spec.EventSource, spec.EventID = logging.Source, logging.EventNotices
+	}
+	def, err := windows.NotifyTaskXML(spec)
+	if err != nil {
+		return "", nil, err
+	}
+	if err := d.tasks.Create(ctx, windows.NotifyTaskName, def); err != nil {
+		return "", nil, err
+	}
+	return windows.NotifyTaskName, warnings, nil
+}
+
+func deleteTaskIfPresent(ctx context.Context, d installDeps, name string) error {
+	st, err := d.tasks.State(ctx, name)
+	if err != nil || st == windows.TaskMissing {
+		return err
+	}
+	return d.tasks.Delete(ctx, name)
+}
+
 func runUninstall(ctx context.Context, opts *options, d installDeps) error {
 	if err := requireElevation(d, "uninstall"); err != nil {
+		return err
+	}
+	if err := deleteTaskIfPresent(ctx, d, windows.NotifyTaskName); err != nil {
 		return err
 	}
 	st, err := d.tasks.State(ctx, windows.TaskName)
@@ -291,10 +352,12 @@ func runUninstall(ctx context.Context, opts *options, d installDeps) error {
 // Schema of "install --json" and "uninstall --json"; documented in
 // docs/JSON.md.
 type installOut struct {
-	Task     string   `json:"task"`
-	Command  string   `json:"command"`
-	Paused   bool     `json:"paused"`
-	Warnings []string `json:"warnings"`
+	Task    string `json:"task"`
+	Command string `json:"command"`
+	Paused  bool   `json:"paused"`
+	// NotifyTask is the notification task, or "" without ouroboros-notify.exe.
+	NotifyTask string   `json:"notify_task"`
+	Warnings   []string `json:"warnings"`
 }
 
 type uninstallOut struct {

@@ -335,11 +335,13 @@ PowerShell 7, which sends UTF-8.
 `install --json` ends with the task it registered:
 
 ```json
-{"task": "\\Ouroboros\\Tick", "command": "C:\\Program Files\\Ouroboros\\ouroboros.exe", "paused": false, "warnings": []}
+{"task": "\\Ouroboros\\Tick", "command": "C:\\Program Files\\Ouroboros\\ouroboros.exe", "paused": false, "notify_task": "\\Ouroboros\\Notify", "warnings": []}
 ```
 
 `paused` is true when a paused task was reinstalled and stays paused.
-`warnings` lists the files the task trusts that other accounts can change,
+`notify_task` is the notification task (`"\\Ouroboros\\Notify"`), or `""` when
+`ouroboros-notify.exe` is not next to `ouroboros.exe`.
+`warnings` lists the files the tasks trust that other accounts can change,
 and an Event Log source that could not be registered; with warnings the exit
 code is `3`.
 

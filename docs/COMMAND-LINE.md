@@ -7,8 +7,8 @@ the configuration file and the commands.
 ## Install without the window
 
 Download the zip of the latest release, check it against `checksums.txt`
-(`Get-FileHash ouroboros_*.zip`), and extract `ouroboros.exe` into a folder
-that only administrators can change, such as `C:\Program Files\Ouroboros`. The
+(`Get-FileHash ouroboros_*.zip`), and extract `ouroboros.exe` and
+`ouroboros-notify.exe` into a folder that only administrators can change, such as `C:\Program Files\Ouroboros`. The
 scheduled task runs it as `SYSTEM`, so `install` refuses an executable in a
 temporary folder and warns when other users could replace it. restic must be
 on the system `PATH` or set with `restic_path` in the configuration, since the
@@ -85,7 +85,7 @@ vss = true
 | `ouroboros release-hold [--dry-run]` | Allow automatic deletion again after an unusual backup (see below) |
 | `ouroboros pin SNAPSHOT` / `unpin` | Protect a snapshot from automatic deletion |
 | `ouroboros check [--read-data PERCENT]` | Verify repository integrity |
-| `ouroboros install` / `uninstall` | Register or remove the scheduled task |
+| `ouroboros install` / `uninstall` | Register or remove the scheduled tasks: the backups and, with `ouroboros-notify.exe` next to `ouroboros.exe`, the notifications |
 | `ouroboros pause` / `resume` | Stop and restart automatic backups, keeping the task |
 | `ouroboros doctor` | Check restic version, permissions, VSS, config, free space |
 | `ouroboros config init` / `validate` | Print an example config / validate the current one |
@@ -126,3 +126,14 @@ it. If it was, `ouroboros release-hold` allows deletion again;
 backup, and the first one after its folders or excludes change, are never
 unusual. `surge_factor` and `surge_min` in `[space]` set the threshold;
 `surge_factor = 0` turns the check off.
+
+## Notifications
+
+`install` also registers a task that shows Windows notifications to the
+signed-in users when backups need attention: an unusual backup, a backup
+failing or not running for more than a day (as with the backup drive
+unplugged), a failed check, automatic backups paused for more than a week.
+Each problem is shown once a day while it lasts. The task runs
+`ouroboros-notify.exe` without administrator rights; it reads only
+`notices\alerts.json` in the configuration folder, which the backups
+update. Windows Settings, System, Notifications turns them off.

@@ -134,6 +134,7 @@ func newInstallCase(t *testing.T) *installCase {
 		tempDir:          func() string { return filepath.Join(root, "tmp") },
 		registerSource:   func() error { c.registered++; return nil },
 		unregisterSource: func() error { c.unregistered++; return nil },
+		findNotifier:     func(string) (string, bool) { return "", false },
 	}
 	return c
 }

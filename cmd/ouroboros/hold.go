@@ -109,6 +109,7 @@ func runReleaseHold(ctx context.Context, opts *options, d repoDeps, dryRun bool)
 		log.Info("deletion hold released; old versions are deleted again when room is needed",
 			"job", h.Job, "since", h.Since, "added", h.AddedBytes)
 		closeLog()
+		publishNotices(cfg, opts.configPath, d.openEvents, time.Now(), opts.stderr, nil)
 	}
 	if opts.out != nil {
 		opts.out.result(releaseHoldOut{Hold: holdJSON(h), Released: h != nil})
