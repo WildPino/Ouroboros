@@ -165,7 +165,9 @@ the backup.
 Safety rails keep history from being removed too eagerly: the newest three
 versions of each backup and anything from the last 24 hours are never
 removed, versions you pin are kept, and a reserve file guarantees that cleanup
-can run even on a full drive. The limits can be changed in Settings.
+can run even on a full drive. A backup that suddenly adds far more than usual
+stops all removal until you have checked it. The limits can be changed in
+Settings.
 
 | Under the hood | How |
 |---|---|
@@ -174,7 +176,7 @@ can run even on a full drive. The limits can be changed in Settings.
 | Encryption | restic, always on (AES-256) |
 | Folders and whole drives | any path, including `E:\` |
 | Open and locked files | Volume Shadow Copy (VSS) |
-| Integrity checks | periodic `restic check`, with partial data verification |
+| Integrity checks | weekly `restic check`; every month a part of the stored data (5% by default) is read back and verified |
 | Low impact | backups run at below-normal priority |
 
 The full design is in [docs/DESIGN.md](docs/DESIGN.md).
@@ -222,6 +224,12 @@ files that changed, and backups run at below-normal priority.
 Borg does not run natively on Windows. restic is a single native executable,
 supports VSS, and its `prune` frees space immediately, which capacity-based
 retention depends on.
+
+**What if ransomware encrypts my files?**
+Encrypted files no longer match anything already backed up, so the next
+backup adds far more than usual. When a backup does, Ouroboros stops
+removing old versions and shows a warning with the date to restore from. The
+versions made before the change stay until you decide.
 
 **Is one backup drive enough?**
 It protects against deleted files, corrupted files and unwanted changes, not

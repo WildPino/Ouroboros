@@ -251,9 +251,22 @@ test and by the owner's manual run.
 - [x] Full manual test by the owner on a machine without development tools
 - [x] Tag `v0.2.0`
 
+## M9 — Unusual growth and notifications (v0.3.0)
+
+- [x] Growth predicted from regular backups only: not the first backup, not
+      the first after a change of sources, not unusual ones (DESIGN.md §3.3)
+- [x] Unusual growth stops automatic deletion until an administrator
+      releases it: `release-hold`, exit code 5, `status`, the window's box
+      (§3.10)
+- [ ] Windows notifications, in the signed-in user's session, for the
+      problems that need the user
+- [ ] Manual test by the owner on a test machine
+- [ ] Tag `v0.3.0`
+
 ## Later
 
-- [ ] Notifications (Windows toast, e-mail, webhook)
+- [ ] Notifications by e-mail or webhook, and a ping to an external
+      dead man's switch such as healthchecks.io
 - [ ] Repository mirroring to a second location (`restic copy`), local or remote
 - [ ] Tray application with status and "back up now"
 - [ ] Kopia backend

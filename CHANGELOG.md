@@ -4,6 +4,25 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- A backup that adds far more than usual, as when files are encrypted by
+  ransomware, stops every automatic deletion of old versions until an
+  administrator checks it: the window shows what happened and the date to
+  restore from, and `ouroboros release-hold` (or the button in the window)
+  allows deletion again. `surge_factor` and `surge_min` set the threshold.
+  Exit code `5` while the hold lasts.
+
+### Fixed
+
+- The growth predicted for the next backups included the job's first backup,
+  which adds everything. For the next 10 backups Ouroboros kept room for far
+  more than they would add, and on a full drive removed old versions for it.
+  The first backup, the first after a change of folders or excludes, and
+  unusual backups no longer count.
+
 ## [0.2.1] - 2026-11-30
 
 ### Fixed
