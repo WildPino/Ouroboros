@@ -258,8 +258,8 @@ test and by the owner's manual run.
 - [x] Unusual growth stops automatic deletion until an administrator
       releases it: `release-hold`, exit code 5, `status`, the window's box
       (§3.10)
-- [ ] Windows notifications, in the signed-in user's session, for the
-      problems that need the user
+- [x] Windows notifications, in the signed-in user's session, for the
+      problems that need the user (§3.11)
 - [ ] Manual test by the owner on a test machine
 - [ ] Tag `v0.3.0`
 

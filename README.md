@@ -56,6 +56,9 @@ eating its own tail.
 - **A drive that never fills up.** Before each backup Ouroboros works out how
   much room it needs and makes it first. A margin always stays free, and the
   newest versions are never touched.
+- **Told when something is wrong.** A Windows notification appears when
+  backups fail, stop (say the backup drive was left unplugged) or change in
+  a suspicious way, so you find out without opening the program.
 - **Open files too.** Volume Shadow Copy backs up files that are open or in
   use, such as mail archives and documents you are working on.
 - **Files back in three clicks.** Pick a date, tick what you need, and restore
@@ -114,10 +117,11 @@ window offers to open Microsoft's download page.
 
 Setup installs Ouroboros in `C:\Program Files\Ouroboros`, writes the
 configuration in `C:\ProgramData\Ouroboros`, creates the backup folder on the
-chosen drive and schedules the automatic backups as one task in Task
-Scheduler. Ouroboros then appears in the Start menu and in "Installed apps".
+chosen drive and adds two tasks to Task Scheduler: one runs the automatic
+backups, the other shows notifications to whoever is signed in. Ouroboros
+then appears in the Start menu and in "Installed apps".
 
-Closing the window changes nothing: the scheduled task does the work. Running
+Closing the window changes nothing: the scheduled tasks do the work. Running
 a newer `Ouroboros.exe` updates the installed program. Uninstalling, from
 Settings in the window or from "Installed apps", keeps the backups: the backup
 folder and, next to it, a reserve file of the same name ending in `.ballast`

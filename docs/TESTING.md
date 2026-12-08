@@ -376,3 +376,40 @@ files and a subfolder:
    `restic.exe` is left.
 
 
+
+## Unusual backups and notifications by hand
+
+The tests of `internal/space`, `internal/scheduler` and `cmd/ouroboros`
+cover the deletion hold (DESIGN.md §3.10), including
+`TestSimulationMassChange`, which rewrites every file of a job after 200
+simulated days and checks that no version is forgotten until the hold is
+released. `internal/notice` covers which alerts are notified and when, and
+`TestNotifyTaskXML` the notification task. Showing a notification needs a
+signed-in user, so the rest is checked by hand, on a test machine set up as
+in the sections above, never on a computer whose backups matter:
+
+1. **Tasks.** After setup, Task Scheduler lists `\Ouroboros\Tick` and
+   `\Ouroboros\Notify`; the second runs as the group Users.
+   `C:\ProgramData\Ouroboros\notices\alerts.json` exists and a normal
+   (not elevated) PowerShell can read it, while `state.json` next to it
+   stays unreadable.
+2. **Unusual backup.** Back up a test folder a few times, then copy into it
+   new files 20 times larger than what the backups usually add and above
+   1% of the backup drive, and back up again. The window shows the red
+   box; `ouroboros status` shows the hold and exits with code 5.
+3. **Notification.** Within a minute of that backup a notification says
+   the folder changed far more than usual. A click on it opens Ouroboros
+   (after the Windows administrator prompt). Running the task again by hand
+   (Task Scheduler, "Run") shows nothing: it was shown less than 20 hours
+   ago.
+4. **Release.** "It was expected, continue", then "OK" in the Windows
+   message: the box goes away and `ouroboros status` exits with 0.
+5. **Unplugged drive.** With the backup drive unplugged for more than a
+   day (or the clock moved forward two days, then back), sign out and in:
+   after about 10 minutes a notification asks whether the backup drive is
+   connected.
+6. **Command line only.** On a machine without the Start menu entry, with
+   `ouroboros-notify.exe` next to `ouroboros.exe` and `ouroboros install`:
+   the notifications appear under the name Ouroboros.
+7. **Turned off.** Windows Settings, System, Notifications: turning
+   Ouroboros off stops them.

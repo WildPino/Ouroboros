@@ -14,6 +14,14 @@ All notable changes are listed here. The format follows
   restore from, and `ouroboros release-hold` (or the button in the window)
   allows deletion again. `surge_factor` and `surge_min` set the threshold.
   Exit code `5` while the hold lasts.
+- Windows notifications when backups need attention, even if nobody opens
+  the window: an unusual backup, backups failing or not running for more
+  than a day (as with the backup drive unplugged), a failed check,
+  automatic backups paused for more than a week, or no backup run at all
+  for two days. Each problem is shown again once a day while it lasts. A
+  second scheduled task runs the new `ouroboros-notify.exe` for the
+  signed-in user, without administrator rights; Windows Settings can turn
+  the notifications off.
 
 ### Fixed
 
