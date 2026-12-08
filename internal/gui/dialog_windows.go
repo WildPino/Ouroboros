@@ -2,6 +2,7 @@ package gui
 
 import (
 	"errors"
+	"runtime"
 	"syscall"
 	"unsafe"
 
@@ -23,8 +24,27 @@ var (
 // index in the vtable.
 type comObject struct{ vtbl *[32]uintptr }
 
-func (o *comObject) call(method int, a ...uintptr) uintptr {
-	r, _, _ := syscall.SyscallN(o.vtbl[method], append([]uintptr{uintptr(unsafe.Pointer(o))}, a...)...)
+// call invokes a method. Addresses are passed as unsafe.Pointer and become
+// numbers only here: an address converted earlier would go stale if the
+// goroutine stack moved before the call, and the method would write to the
+// old stack. Held in an interface, what they point to stays on the heap,
+// which does not move. Other arguments are uintptr.
+func (o *comObject) call(method int, args ...any) uintptr {
+	a := make([]uintptr, 1, 1+len(args))
+	a[0] = uintptr(unsafe.Pointer(o))
+	for _, x := range args {
+		switch v := x.(type) {
+		case unsafe.Pointer:
+			a = append(a, uintptr(v))
+		case uintptr:
+			a = append(a, v)
+		default:
+			// E_INVALIDARG, without calling: a wrong type is a bug here.
+			return 0x80070057
+		}
+	}
+	r, _, _ := syscall.SyscallN(o.vtbl[method], a...)
+	runtime.KeepAlive(args)
 	return r
 }
 
@@ -58,14 +78,14 @@ func pickFolder(hwnd uintptr, start string) (string, error) {
 	}
 	defer d.release()
 	var opts uint32
-	d.call(dialogGetOptions, uintptr(unsafe.Pointer(&opts)))
+	d.call(dialogGetOptions, unsafe.Pointer(&opts))
 	d.call(dialogSetOptions, uintptr(opts|fosPickFolders|fosForceFileSystem))
 	if start != "" {
 		if p, err := windows.UTF16PtrFromString(start); err == nil {
 			var item *comObject
 			hr, _, _ := shCreateItem.Call(uintptr(unsafe.Pointer(p)), 0, uintptr(unsafe.Pointer(&iidShellItem)), uintptr(unsafe.Pointer(&item)))
 			if int32(hr) >= 0 && item != nil {
-				d.call(dialogSetFolder, uintptr(unsafe.Pointer(item)))
+				d.call(dialogSetFolder, unsafe.Pointer(item))
 				item.release()
 			}
 		}
@@ -77,12 +97,12 @@ func pickFolder(hwnd uintptr, start string) (string, error) {
 		return "", errors.New(errFolderPickerText)
 	}
 	var item *comObject
-	if hr := d.call(dialogGetResult, uintptr(unsafe.Pointer(&item))); int32(hr) < 0 || item == nil {
+	if hr := d.call(dialogGetResult, unsafe.Pointer(&item)); int32(hr) < 0 || item == nil {
 		return "", errors.New(errFolderPickerText)
 	}
 	defer item.release()
 	var p *uint16
-	if hr := item.call(itemGetDisplayName, sigdnFileSysPath, uintptr(unsafe.Pointer(&p))); int32(hr) < 0 || p == nil {
+	if hr := item.call(itemGetDisplayName, uintptr(sigdnFileSysPath), unsafe.Pointer(&p)); int32(hr) < 0 || p == nil {
 		return "", errors.New("the chosen folder is not on a drive")
 	}
 	defer windows.CoTaskMemFree(unsafe.Pointer(p))
