@@ -28,6 +28,10 @@ const (
 	FileName = "alerts.json"
 )
 
+// ShownFile records, per user, when the notifier last showed each alert.
+// It is in the Ouroboros folder of the user's local application data.
+const ShownFile = "notified.json"
+
 // AppID identifies Ouroboros to the Windows notification platform. The
 // Start menu shortcut carries it, which lets a click on a notification
 // open the program.

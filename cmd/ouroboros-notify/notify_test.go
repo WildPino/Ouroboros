@@ -6,10 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/WildPino/ouroboros/internal/notice"
 )
 
 func TestShown(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "Ouroboros", shownFile)
+	path := filepath.Join(t.TempDir(), "Ouroboros", notice.ShownFile)
 	if got := readShown(path); len(got) != 0 {
 		t.Fatalf("missing file: %v", got)
 	}

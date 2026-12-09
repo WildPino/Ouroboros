@@ -15,6 +15,7 @@ import (
 
 	"github.com/WildPino/ouroboros/internal/gui"
 	"github.com/WildPino/ouroboros/internal/lock"
+	"github.com/WildPino/ouroboros/internal/notice"
 	platformwin "github.com/WildPino/ouroboros/internal/platform/windows"
 	"github.com/WildPino/ouroboros/internal/setup"
 )
@@ -175,9 +176,10 @@ func isInstalledFile(tgt setup.Target, self string) bool {
 }
 
 // removeBrowserData deletes the window's WebView2 user data folder after
-// an uninstall, and its Ouroboros folder if nothing else is in it. The
-// browser processes end a moment after the window, so it retries for a
-// few seconds; whatever stays is left.
+// an uninstall, the notifier's record of what it showed this user, and
+// their Ouroboros folder if nothing else is in it. The browser processes
+// end a moment after the window, so it retries for a few seconds;
+// whatever stays is left.
 func removeBrowserData(dir string) {
 	for i := 0; i < 25; i++ {
 		if err := os.RemoveAll(dir); err == nil {
@@ -185,7 +187,9 @@ func removeBrowserData(dir string) {
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	_ = os.Remove(filepath.Dir(dir))
+	parent := filepath.Dir(dir)
+	_ = os.Remove(filepath.Join(parent, notice.ShownFile))
+	_ = os.Remove(parent)
 }
 
 // acquireNow takes the run lock for the window's setup, which reports a

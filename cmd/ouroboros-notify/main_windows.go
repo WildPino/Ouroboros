@@ -44,7 +44,7 @@ func run(args []string) int {
 		return exitError
 	}
 	now := time.Now()
-	shownPath := filepath.Join(os.Getenv("LOCALAPPDATA"), "Ouroboros", shownFile)
+	shownPath := filepath.Join(os.Getenv("LOCALAPPDATA"), "Ouroboros", notice.ShownFile)
 	due, keep := notice.Due(notice.Current(f, now, uptime()), readShown(shownPath), now)
 	if len(due) > 0 {
 		title, body := notice.Message(due, now)

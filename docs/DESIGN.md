@@ -920,7 +920,8 @@ Pausing automatic backups disables the scheduled task; resuming enables it.
      window on the uninstall screen, and asks with message boxes only when
      the window cannot open.
    - After an uninstall from the window, the WebView2 user data folder
-     (§12.6) is deleted when the window closes, as far as the ending
+     (§12.6) and that user's `notified.json` (§3.11) are deleted when
+     the window closes, as far as the ending
      browser processes allow; anything left is a few megabytes in the
      user's profile.
    - Each file is replaced in four steps: write `NAME.new` and check its

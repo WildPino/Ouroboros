@@ -16,9 +16,6 @@ import (
 	"time"
 )
 
-// shownFile records, per user, when each alert was last shown.
-const shownFile = "notified.json"
-
 // readShown reads the record at path; a missing or damaged one is empty,
 // which at worst shows an alert again.
 func readShown(path string) map[string]time.Time {
