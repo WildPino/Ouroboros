@@ -348,17 +348,30 @@ password or the repository.
 
 Windows shows notifications only for a known application ID,
 `SirProjects.Ouroboros`: the Start menu shortcut that setup creates carries
-it, and a click on a notification opens Ouroboros. Without the shortcut, as
-after an installation from the command line, the notifier registers the ID
-for the user (`HKCU\Software\Classes\AppUserModelId`) with the display name.
-Windows Settings turns the notifications off per application, so there is
-no option for it.
+it. Without the shortcut, as after an installation from the command line,
+the notifier registers the ID for the user
+(`HKCU\Software\Classes\AppUserModelId`) with the display name. Windows
+Settings turns the notifications off per application, so there is no
+option for it.
+
+A click on a notification opens Ouroboros. The shortcut alone does not do
+it: Windows reports the click to the COM class named by the shortcut's
+`System.AppUserModel.ToastActivatorCLSID`, `{4FDF17BB-E3F0-4586-AF93-11D9FFDB84B3}`.
+Setup registers `bin\ouroboros-notify.exe` as its local server under
+`HKLM\SOFTWARE\Classes\CLSID`, which only administrators can change, like
+the file it names. Windows then starts the notifier with `-Embedding`; it
+serves the class for up to 30 seconds and, on the click, starts
+`Ouroboros.exe` from the folder above its own through the shell, which asks
+for administrator rights. What the notification sends back is ignored. An
+installation from the command line has no `Ouroboros.exe` to open, so it
+registers no class and a click only closes the notification.
 
 The notifications are shown through `git.sr.ht/~jackmordaunt/go-toast/v2`
 (MIT or Unlicense, pure Go), with its COM path only: not its PowerShell
 fallback, which writes a script to the temporary folder and runs it, and
-not its activation registration, whose COM class is shared by every program
-using the library.
+not its activation registration, which writes per-user keys with its own
+class ID shared by every program using the library. Its activation object
+is used, with the class ID above.
 
 ## 4. Scheduling
 
@@ -691,7 +704,9 @@ administrator account approved the prompt.
   task never depends on `PATH`.
 - Start menu shortcut to `Ouroboros.exe`, and an entry in "Installed apps"
   (registry `Uninstall` key) whose uninstall command is
-  `Ouroboros.exe uninstall`.
+  `Ouroboros.exe uninstall`. The shortcut carries the notification
+  application ID and activator class, whose local server is registered
+  (§3.11).
 - The `bin` folder is added to the machine `PATH`, so `ouroboros` works in a
   new terminal.
 - Running a newer `Ouroboros.exe` updates the installed files and keeps the
@@ -721,8 +736,9 @@ administrator account approved the prompt.
   does not know, such as the `run` that such a task may still pass.
 - `Ouroboros.exe install` and `Ouroboros.exe uninstall` work without the
   window, asking and reporting with native message boxes.
-- Uninstall removes the task, the Event Log source, the files, the shortcut,
-  the `PATH` entry and the registry key. If the task cannot be removed, it
+- Uninstall removes the tasks, the Event Log source, the files, the
+  shortcut, the `PATH` entry, the notification activator class and the
+  registry key. If the task cannot be removed, it
   stops before touching anything else. The configuration and the password
   are removed only if the user ticks that option; the repository and its
   backups are never removed by uninstall. `C:\ProgramData\Ouroboros` is kept

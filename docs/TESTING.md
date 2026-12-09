@@ -212,8 +212,10 @@ Administrator PowerShell unless they say otherwise.
    Ouroboros.exe shows then, whose Microsoft page opens only after Yes.
    Check that the task is gone (`schtasks /Query /TN \Ouroboros\Tick`
    fails), the Start menu entry is gone, a new terminal no longer finds
-   `ouroboros`, and
-   `C:\ProgramData\Ouroboros` and the test repository are still there. The
+   `ouroboros`, the notification activator is gone
+   (`reg query HKLM\SOFTWARE\Classes\CLSID\{4FDF17BB-E3F0-4586-AF93-11D9FFDB84B3}`
+   fails), and `C:\ProgramData\Ouroboros` and the test repository are
+   still there. The
    message says that some files go at the next restart; restart, and
    `C:\Program Files\Ouroboros` is gone.
 8. **Reinstall, then uninstall everything.** Before restarting after step 7,
@@ -388,7 +390,8 @@ cover the deletion hold (DESIGN.md §3.10), including
 `TestSimulationMassChange`, which rewrites every file of a job after 200
 simulated days and checks that no version is forgotten until the hold is
 released. `internal/notice` covers which alerts are notified and when, and
-`TestNotifyTaskXML` the notification task. Showing a notification needs a
+`TestNotifyTaskXML` the notification task, `TestActivator` the class that
+receives a click (served by the test itself, with nothing registered). Showing a notification needs a
 signed-in user, so the rest is checked by hand, on a test machine set up as
 in the sections above, never on a computer whose backups matter:
 
@@ -403,20 +406,25 @@ in the sections above, never on a computer whose backups matter:
    box; `ouroboros status` shows the hold, and `ouroboros run` exits with
    code 5 while it lasts.
 3. **Notification.** Within a minute of that backup a notification says
-   the folder changed far more than usual. A click on it opens Ouroboros
-   (after the Windows administrator prompt); with the window already open,
-   that window comes to the front. Running the task again by hand
-   (Task Scheduler, "Run") shows nothing: it was shown less than 20 hours
-   ago.
+   the folder changed far more than usual. With the window closed, a click
+   on it, on the banner or later in the notification center, opens
+   Ouroboros after the Windows administrator prompt; with the window
+   already open, that window comes to the front. Running the task again by
+   hand (Task Scheduler, "Run") shows nothing: it was shown less than 20
+   hours ago.
 4. **Release.** "It was expected, continue", then "OK" in the Windows
    message: the box goes away, `ouroboros status` no longer shows the
    hold and `ouroboros run` exits with 0.
 5. **Unplugged drive.** With the backup drive unplugged for more than a
-   day (or the clock moved forward two days, then back), sign out and in:
-   after about 10 minutes a notification asks whether the backup drive is
-   connected.
+   day and the machine on mains power, a notification asks whether the
+   backup drive is connected, within a minute of the run that finds the
+   drive missing past that day, and `ouroboros status` says that the
+   drive is not connected. Moving the clock forward instead is not enough:
+   the alert is written, but Windows did not show the notification on the
+   test machine until the clock was right again.
 6. **Command line only.** On a machine without the Start menu entry, with
    `ouroboros-notify.exe` next to `ouroboros.exe` and `ouroboros install`:
-   the notifications appear under the name Ouroboros.
+   the notifications appear under the name Ouroboros, and a click only
+   closes them.
 7. **Turned off.** Windows Settings, System, Notifications: turning
    Ouroboros off stops them.

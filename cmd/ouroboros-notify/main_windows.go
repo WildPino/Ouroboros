@@ -28,6 +28,9 @@ func main() {
 }
 
 func run(args []string) int {
+	if isActivation(args) {
+		return activated()
+	}
 	flags := flag.NewFlagSet("ouroboros-notify", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	cfgPath := flags.String("config", defaultConfig(), "configuration file of the scheduled run")
@@ -79,10 +82,13 @@ func uptime() time.Duration {
 
 // show displays one notification. Windows shows notifications only for a
 // known application ID: the Start menu shortcut that setup creates
-// carries it, and lets a click open Ouroboros. An installation from the
-// command line has no shortcut, so the ID is then registered for this
-// user with the name to display.
+// carries it, with the activation class that lets a click open Ouroboros.
+// An installation from the command line has no shortcut, so the ID is
+// then registered for this user with the name to display.
 func show(title, body string) error {
+	// Push registers go-toast's activation object, which must answer for
+	// the class on the shortcut.
+	useActivator()
 	if !hasShortcut() {
 		if err := registerAppID(); err != nil {
 			return err

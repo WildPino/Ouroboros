@@ -37,6 +37,12 @@ const ShownFile = "notified.json"
 // open the program.
 const AppID = "SirProjects.Ouroboros"
 
+// ActivatorCLSID is the COM class through which Windows reports a click on
+// a notification. Setup registers ouroboros-notify.exe as its local server
+// and puts the class on the Start menu shortcut; Windows then starts the
+// notifier with -Embedding, and it opens Ouroboros.
+const ActivatorCLSID = "{4FDF17BB-E3F0-4586-AF93-11D9FFDB84B3}"
+
 // Kind is the kind of an alert.
 type Kind string
 

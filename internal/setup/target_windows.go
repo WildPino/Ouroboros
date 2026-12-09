@@ -16,6 +16,7 @@ import (
 
 	"github.com/WildPino/ouroboros/internal/lock"
 	"github.com/WildPino/ouroboros/internal/logging"
+	"github.com/WildPino/ouroboros/internal/notice"
 	platform "github.com/WildPino/ouroboros/internal/platform/windows"
 )
 
@@ -37,6 +38,9 @@ type Target struct {
 	// SessionManagerKey holds the file operations pending until the next
 	// restart.
 	SessionManagerKey string
+	// ActivatorKey is the COM class of the notification activator
+	// (notice.ActivatorCLSID), whose local server is the notifier.
+	ActivatorKey string
 	// DataDirSDDL is the security descriptor applied to DataDir.
 	DataDirSDDL string
 	// LockName is the run lock taken while files change.
@@ -75,6 +79,7 @@ func SystemTarget() (Target, error) {
 		UninstallKey:      `SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Ouroboros`,
 		EnvironmentKey:    `SYSTEM\CurrentControlSet\Control\Session Manager\Environment`,
 		SessionManagerKey: `SYSTEM\CurrentControlSet\Control\Session Manager`,
+		ActivatorKey:      `SOFTWARE\Classes\CLSID\` + notice.ActivatorCLSID,
 		DataDirSDDL:       DataDirSDDL,
 		LockName:          lock.Name,
 	}, nil

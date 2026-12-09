@@ -25,10 +25,11 @@ type UninstallResult struct {
 	Notes []string
 }
 
-// Uninstall removes the scheduled task, the Event Log source, the PATH
-// entry, the shortcut, the "Installed apps" entry and the installed files.
-// With removeData it also removes DataDir: the configuration, the
-// password, the state and the logs. The repository is never touched.
+// Uninstall removes the scheduled tasks, the Event Log source, the PATH
+// entry, the shortcut, the notification activator, the "Installed apps"
+// entry and the installed files. With removeData it also removes DataDir:
+// the configuration, the password, the state and the logs. The repository
+// is never touched.
 func (in *Installer) Uninstall(ctx context.Context, removeData bool) (res UninstallResult, err error) {
 	l, err := in.AcquireLock(ctx, in.LockName)
 	if err != nil {
@@ -58,6 +59,9 @@ func (in *Installer) Uninstall(ctx context.Context, removeData bool) (res Uninst
 	}
 	if err := os.Remove(in.shortcut()); err != nil && !os.IsNotExist(err) {
 		note("the Start menu shortcut could not be removed: %v", err)
+	}
+	if err := in.unregisterActivator(); err != nil {
+		note("the notification activator could not be unregistered: %v", err)
 	}
 	if err := registry.DeleteKey(in.Registry, in.UninstallKey); err != nil && !errors.Is(err, registry.ErrNotExist) {
 		note("the Installed apps entry could not be removed: %v", err)

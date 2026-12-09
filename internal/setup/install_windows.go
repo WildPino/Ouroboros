@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
 	"github.com/WildPino/ouroboros/internal/config"
@@ -241,7 +242,14 @@ func (in *Installer) Install(ctx context.Context) (res InstallResult, err error)
 	if err := os.MkdirAll(in.StartMenuDir, 0o755); err != nil {
 		return res, err
 	}
-	if err := createShortcut(in.shortcut(), app, in.ProgramDir, "Back up this computer with Ouroboros", notice.AppID); err != nil {
+	activator, err := windows.GUIDFromString(notice.ActivatorCLSID)
+	if err != nil {
+		return res, err
+	}
+	if err := createShortcut(in.shortcut(), app, in.ProgramDir, "Back up this computer with Ouroboros", notice.AppID, activator); err != nil {
+		return res, err
+	}
+	if err := in.registerActivator(); err != nil {
 		return res, err
 	}
 	if changed, err := in.editPath(addPathEntry, true); err != nil {
@@ -258,6 +266,38 @@ func (in *Installer) Install(ctx context.Context) (res InstallResult, err error)
 	res.TaskUpdated, res.TaskCreated = updated, created
 	res.Notes = append(res.Notes, notes...)
 	return res, err
+}
+
+// registerActivator makes the notifier the local server of the
+// notification activator class, so that a click on a notification starts
+// it (DESIGN.md §3.11). The key is under HKEY_LOCAL_MACHINE, which only
+// administrators can change, like the program folder it points into.
+func (in *Installer) registerActivator() error {
+	if in.ActivatorKey == "" {
+		return nil
+	}
+	k, _, err := registry.CreateKey(in.Registry, in.ActivatorKey+`\LocalServer32`, registry.SET_VALUE)
+	if err != nil {
+		return fmt.Errorf("register the notification activator: %w", err)
+	}
+	defer k.Close()
+	if err := k.SetStringValue("", `"`+in.path(notifierPath)+`"`); err != nil {
+		return fmt.Errorf("register the notification activator: %w", err)
+	}
+	return nil
+}
+
+// unregisterActivator removes what registerActivator wrote.
+func (in *Installer) unregisterActivator() error {
+	if in.ActivatorKey == "" {
+		return nil
+	}
+	for _, k := range []string{in.ActivatorKey + `\LocalServer32`, in.ActivatorKey} {
+		if err := registry.DeleteKey(in.Registry, k); err != nil && !errors.Is(err, registry.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }
 
 // stage writes f to NAME.new and checks what reached the disk.

@@ -30,12 +30,17 @@ var pkeyAppUserModelID = propertyKey{
 	pid:   5,
 }
 
+// pkeyToastActivatorCLSID is System.AppUserModel.ToastActivatorCLSID, the
+// COM class that Windows starts when a notification is clicked.
+var pkeyToastActivatorCLSID = propertyKey{fmtid: pkeyAppUserModelID.fmtid, pid: 26}
+
 type propertyKey struct {
 	fmtid windows.GUID
 	pid   uint32
 }
 
-// propVariant is a PROPVARIANT holding a string (VT_LPWSTR).
+// propVariant is a PROPVARIANT holding a string (VT_LPWSTR) or a pointer
+// to a class ID (VT_CLSID).
 type propVariant struct {
 	vt       uint16
 	reserved [3]uint16
@@ -43,7 +48,10 @@ type propVariant struct {
 	_        uintptr
 }
 
-const vtLPWSTR = 31
+const (
+	vtLPWSTR = 31
+	vtCLSID  = 72
+)
 
 // Method indexes in the interfaces' virtual tables.
 const (
@@ -136,8 +144,9 @@ func withShellLink(fn func(link, file comObject) error) error {
 }
 
 // createShortcut writes a shortcut at lnk that starts target in its own
-// folder, with target's icon and the application ID appID.
-func createShortcut(lnk, target, workDir, description, appID string) error {
+// folder, with target's icon, the application ID appID and the notification
+// activator class activator.
+func createShortcut(lnk, target, workDir, description, appID string, activator windows.GUID) error {
 	strs := map[string]*uint16{}
 	for _, s := range []string{lnk, target, workDir, description, appID} {
 		p, err := windows.UTF16PtrFromString(s)
@@ -156,7 +165,7 @@ func createShortcut(lnk, target, workDir, description, appID string) error {
 			{"set working directory", link.call(slSetWorkingDirectory, ptr(workDir))},
 			{"set description", link.call(slSetDescription, ptr(description))},
 			{"set icon", link.call(slSetIconLocation, ptr(target), 0)},
-			{"set application ID", setAppID(link, strs[appID])},
+			{"set application ID", setAppID(link, strs[appID], &activator)},
 			{"save", file.call(pfSave, ptr(lnk), 1)},
 		}
 		for _, s := range steps {
@@ -170,7 +179,7 @@ func createShortcut(lnk, target, workDir, description, appID string) error {
 	return err
 }
 
-func setAppID(link comObject, id *uint16) error {
+func setAppID(link comObject, id *uint16, activator *windows.GUID) error {
 	var store unsafe.Pointer
 	if err := link.call(vtQueryInterface, unsafe.Pointer(&iidIPropertyStore), unsafe.Pointer(&store)); err != nil {
 		return fmt.Errorf("query IPropertyStore: %w", err)
@@ -182,16 +191,20 @@ func setAppID(link comObject, id *uint16) error {
 	if err := s.call(psSetValue, unsafe.Pointer(&pkeyAppUserModelID), unsafe.Pointer(&v)); err != nil {
 		return err
 	}
+	c := propVariant{vt: vtCLSID, val: unsafe.Pointer(activator)}
+	if err := s.call(psSetValue, unsafe.Pointer(&pkeyToastActivatorCLSID), unsafe.Pointer(&c)); err != nil {
+		return err
+	}
 	return s.call(psCommit)
 }
 
-// shortcutAppID returns the application ID of the shortcut at lnk.
-func shortcutAppID(lnk string) (string, error) {
+// shortcutIDs returns the application ID and the notification activator
+// class of the shortcut at lnk.
+func shortcutIDs(lnk string) (appID string, activator windows.GUID, err error) {
 	name, err := windows.UTF16PtrFromString(lnk)
 	if err != nil {
-		return "", err
+		return "", activator, err
 	}
-	var id string
 	err = withShellLink(func(link, file comObject) error {
 		if err := file.call(pfLoad, unsafe.Pointer(name), 0); err != nil {
 			return fmt.Errorf("load shortcut %s: %w", lnk, err)
@@ -207,13 +220,21 @@ func shortcutAppID(lnk string) (string, error) {
 			return err
 		}
 		if v.vt == vtLPWSTR && v.val != nil {
-			id = windows.UTF16PtrToString((*uint16)(v.val))
+			appID = windows.UTF16PtrToString((*uint16)(v.val))
 			windows.CoTaskMemFree(v.val)
+		}
+		var c propVariant
+		if err := s.call(psGetValue, unsafe.Pointer(&pkeyToastActivatorCLSID), unsafe.Pointer(&c)); err != nil {
+			return err
+		}
+		if c.vt == vtCLSID && c.val != nil {
+			activator = *(*windows.GUID)(c.val)
+			windows.CoTaskMemFree(c.val)
 		}
 		return nil
 	})
 	runtime.KeepAlive(name)
-	return id, err
+	return appID, activator, err
 }
 
 // shortcutTarget returns the path that the shortcut at lnk starts.

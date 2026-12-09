@@ -116,6 +116,7 @@ func newEnv(t *testing.T) *env {
 			UninstallKey:      key + `\Uninstall\Ouroboros`,
 			EnvironmentKey:    key + `\Environment`,
 			SessionManagerKey: key + `\Session Manager`,
+			ActivatorKey:      key + `\CLSID\` + notice.ActivatorCLSID,
 			// The current user too, so that the test can clean up, and
 			// as owner, which needs no administrator rights.
 			DataDirSDDL: testDataDirSDDL(u.User.Sid),
@@ -327,8 +328,17 @@ func TestInstallFresh(t *testing.T) {
 	if same, err := sameFile(got, e.tgt.path(appPath)); err != nil || !same {
 		t.Errorf("shortcut target = %q, %v; want %q", got, err, e.tgt.path(appPath))
 	}
-	if id, err := shortcutAppID(e.tgt.shortcut()); err != nil || id != notice.AppID {
-		t.Errorf("shortcut application ID = %q, %v", id, err)
+	if id, activator, err := shortcutIDs(e.tgt.shortcut()); err != nil || id != notice.AppID || activator.String() != notice.ActivatorCLSID {
+		t.Errorf("shortcut application ID = %q, activator %v, %v", id, activator, err)
+	}
+	if k, err := registry.OpenKey(registry.CURRENT_USER, e.tgt.ActivatorKey+`\LocalServer32`, registry.QUERY_VALUE); err != nil {
+		t.Errorf("notification activator: %v", err)
+	} else {
+		v, _, err := k.GetStringValue("")
+		k.Close()
+		if want := `"` + e.tgt.path(notifierPath) + `"`; err != nil || v != want {
+			t.Errorf("activator server = %q, %v; want %q", v, err, want)
+		}
 	}
 	if want := `%SystemRoot%\system32;C:\Tools;` + e.tgt.binDir(); e.path() != want {
 		t.Errorf("Path = %q, want %q", e.path(), want)
@@ -622,6 +632,12 @@ func TestUninstall(t *testing.T) {
 			t.Errorf("%s still exists: %v", p, err)
 		}
 	}
+	if k, err := registry.OpenKey(registry.CURRENT_USER, e.tgt.ActivatorKey, registry.QUERY_VALUE); !errors.Is(err, registry.ErrNotExist) {
+		if err == nil {
+			k.Close()
+		}
+		t.Errorf("the notification activator is still registered: %v", err)
+	}
 	if v, err := e.installer("v0.2.0").InstalledVersion(); err != nil || v != "" {
 		t.Errorf("InstalledVersion = %q, %v", v, err)
 	}
@@ -750,15 +766,16 @@ func TestShortcut(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "Program Files", "Ouroboros.exe")
 	lnk := filepath.Join(dir, "Ouroboros.lnk")
-	if err := createShortcut(lnk, target, filepath.Dir(target), "test", "Test.App"); err != nil {
+	activator := windows.GUID{Data1: 0x01234567, Data2: 0x89AB, Data3: 0xCDEF, Data4: [8]byte{1, 2, 3, 4, 5, 6, 7, 8}}
+	if err := createShortcut(lnk, target, filepath.Dir(target), "test", "Test.App", activator); err != nil {
 		t.Fatal(err)
 	}
 	got, err := shortcutTarget(lnk)
 	if err != nil || got != target {
 		t.Fatalf("target = %q, %v; want %q", got, err, target)
 	}
-	if id, err := shortcutAppID(lnk); err != nil || id != "Test.App" {
-		t.Fatalf("application ID = %q, %v", id, err)
+	if id, a, err := shortcutIDs(lnk); err != nil || id != "Test.App" || a != activator {
+		t.Fatalf("application ID = %q, activator %v, %v", id, a, err)
 	}
 	if _, err := shortcutTarget(filepath.Join(dir, "missing.lnk")); err == nil {
 		t.Error("reading a missing shortcut succeeded")

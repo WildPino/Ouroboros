@@ -21,7 +21,7 @@ All notable changes are listed here. The format follows
   for two days. Each problem is shown again once a day while it lasts. A
   second scheduled task runs the new `ouroboros-notify.exe` for the
   signed-in user, without administrator rights; Windows Settings can turn
-  the notifications off.
+  the notifications off. A click on a notification opens Ouroboros.
 - `THIRD-PARTY-NOTICES.txt`, installed next to `LICENSE` and included in
   the command line zip, with the licenses of the libraries built into
   Ouroboros.
