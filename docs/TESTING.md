@@ -396,14 +396,17 @@ in the sections above, never on a computer whose backups matter:
 2. **Unusual backup.** Back up a test folder a few times, then copy into it
    new files 20 times larger than what the backups usually add and above
    1% of the backup drive, and back up again. The window shows the red
-   box; `ouroboros status` shows the hold and exits with code 5.
+   box; `ouroboros status` shows the hold, and `ouroboros run` exits with
+   code 5 while it lasts.
 3. **Notification.** Within a minute of that backup a notification says
    the folder changed far more than usual. A click on it opens Ouroboros
-   (after the Windows administrator prompt). Running the task again by hand
+   (after the Windows administrator prompt); with the window already open,
+   that window comes to the front. Running the task again by hand
    (Task Scheduler, "Run") shows nothing: it was shown less than 20 hours
    ago.
 4. **Release.** "It was expected, continue", then "OK" in the Windows
-   message: the box goes away and `ouroboros status` exits with 0.
+   message: the box goes away, `ouroboros status` no longer shows the
+   hold and `ouroboros run` exits with 0.
 5. **Unplugged drive.** With the backup drive unplugged for more than a
    day (or the clock moved forward two days, then back), sign out and in:
    after about 10 minutes a notification asks whether the backup drive is
