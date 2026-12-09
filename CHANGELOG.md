@@ -36,6 +36,10 @@ All notable changes are listed here. The format follows
 - The folder picker of the window could, rarely, fail or close the window:
   Windows could write the chosen folder to a stale address after the
   program's memory moved.
+- The password step of the first setup emptied both fields and the
+  "written down" box after every refused attempt, and kept the old message
+  while the password was typed again. It now keeps them, selects the field
+  to correct, and clears the message on the next change.
 
 ## [0.2.1] - 2026-11-30
 

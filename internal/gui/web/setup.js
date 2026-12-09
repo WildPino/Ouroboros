@@ -233,9 +233,21 @@ export function startSetup(root, finished) {
     const pw = el("input", { type: "password", autocomplete: "new-password", id: "pw1" });
     const again = el("input", { type: "password", autocomplete: "new-password", id: "pw2" });
     const box = el("input", { type: "checkbox", id: "written" });
+    const problemSlot = el("div", {}, fieldError("password"));
+    // A refused attempt keeps what was typed, so one wrong letter in the
+    // repetition does not mean typing both passwords again; the message
+    // goes as soon as either is changed.
+    const clearProblem = () => {
+      delete s.errors.password;
+      problemSlot.replaceChildren();
+    };
+    for (const input of [pw, again, box]) {
+      input.addEventListener("input", clearProblem);
+    }
     const back = el("button", { type: "button" }, text.back);
     back.addEventListener("click", () => {
       pw.value = again.value = "";
+      delete s.errors.password;
       showWhat();
     });
     const start = el("button", { type: "button", class: "primary" }, text.start);
@@ -243,7 +255,12 @@ export function startSetup(root, finished) {
       const problem = passwordProblem(pw.value, again.value, box.checked);
       if (problem) {
         s.errors.password = problem;
-        showPassword();
+        problemSlot.replaceChildren(fieldError("password"));
+        const field = problem === text.tickWrittenDown ? box : problem === text.passwordsDiffer ? again : pw;
+        field.focus();
+        if (field !== box) {
+          field.select();
+        }
         return;
       }
       const password = pw.value;
@@ -257,7 +274,7 @@ export function startSetup(root, finished) {
         el("label", { for: "pw2" }, text.repeatPassword), again,
       ),
       el("label", { class: "choice" }, box, el("span", {}, text.writtenDown)),
-      fieldError("password"),
+      problemSlot,
     ], [back, start]);
     pw.focus();
   }
