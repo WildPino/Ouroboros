@@ -45,5 +45,7 @@ the root package, `pkg/edge` and `internal/w32`; the demo and the embedded
   `log.Fatal`, shows the window only once the browser is ready, takes the
   window class and a named icon resource, and scales its size to the system
   DPI. `Bind`, the RPC helper built on `window.external`, and the debug
-  option are removed.
+  option are removed. When the browser cannot be created, the window is
+  destroyed without posting `WM_QUIT`, which would close the caller's next
+  message box with its default answer.
 - `go vet` fixes for conversions of system pointers held in `uintptr`.

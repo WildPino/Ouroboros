@@ -40,6 +40,11 @@ All notable changes are listed here. The format follows
   "written down" box after every refused attempt, and kept the old message
   while the password was typed again. It now keeps them, selects the field
   to correct, and clears the message on the next change.
+- Without the WebView2 Runtime, the message explaining that it is needed
+  closed by itself as if Yes had been chosen, and only Microsoft's page
+  opened. Uninstalling from "Installed apps" on such a computer stopped
+  the same way, as if No had been chosen. The messages now wait for an
+  answer.
 
 ## [0.2.1] - 2026-11-30
 

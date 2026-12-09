@@ -207,9 +207,12 @@ Administrator PowerShell unless they say otherwise.
    opens on "Uninstall Ouroboros" with the backup folder named. Leave the
    box unticked, click "Uninstall" and "OK" in the message that follows.
    Without the WebView2 Runtime the same questions come as message boxes:
-   Yes to removing Ouroboros, No to removing the configuration. Check that the
-   task is gone (`schtasks /Query /TN \Ouroboros\Tick` fails), the Start menu
-   entry is gone, a new terminal no longer finds `ouroboros`, and
+   Yes to removing Ouroboros, No to removing the configuration. Each box
+   waits for an answer, as does the one that a double-click on
+   Ouroboros.exe shows then, whose Microsoft page opens only after Yes.
+   Check that the task is gone (`schtasks /Query /TN \Ouroboros\Tick`
+   fails), the Start menu entry is gone, a new terminal no longer finds
+   `ouroboros`, and
    `C:\ProgramData\Ouroboros` and the test repository are still there. The
    message says that some files go at the next restart; restart, and
    `C:\Program Files\Ouroboros` is gone.

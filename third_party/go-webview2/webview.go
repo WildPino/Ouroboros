@@ -35,6 +35,12 @@ func setWindowContext(wnd uintptr, data interface{}) {
 	windowContext[wnd] = data
 }
 
+func deleteWindowContext(wnd uintptr) {
+	windowContextSync.Lock()
+	defer windowContextSync.Unlock()
+	delete(windowContext, wnd)
+}
+
 type webview struct {
 	hwnd       uintptr
 	mainthread uintptr
@@ -235,6 +241,10 @@ func (w *webview) create(opts WindowOptions) error {
 	setWindowContext(w.hwnd, w)
 
 	if err := w.browser.Embed(w.hwnd); err != nil {
+		// Without the context, WM_DESTROY does not post WM_QUIT. A WM_QUIT
+		// left in the thread's queue would end the caller's next message
+		// box at once, as if its default button had been chosen.
+		deleteWindowContext(w.hwnd)
 		_, _, _ = w32.User32DestroyWindow.Call(w.hwnd)
 		return err
 	}

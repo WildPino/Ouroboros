@@ -66,6 +66,9 @@ func Run(opts Options) error {
 	// single-threaded COM apartment for their whole life.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
+	// The caller may show a message box next, on this thread: a WM_QUIT
+	// left by the window would close it at once with its default answer.
+	defer discardQuit()
 	switch err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED); {
 	case err == nil, errors.Is(err, windows.Errno(1)): // S_OK, S_FALSE
 		defer windows.CoUninitialize()
@@ -127,7 +130,10 @@ func Run(opts Options) error {
 		_ = c.Respond(args, r.Body, r.Status, r.Reason, r.Headers)
 	}
 	if err := c.AddWebResourceRequestedFilter("*", edge.COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL); err != nil {
+		// Run handles the close that Destroy posts, so it is not left for
+		// the next message box.
 		w.Destroy()
+		w.Run()
 		return err
 	}
 
@@ -219,7 +225,27 @@ var (
 	showWindow          = user32.NewProc("ShowWindow")
 	isIconic            = user32.NewProc("IsIconic")
 	postMessage         = user32.NewProc("PostMessageW")
+	peekMessage         = user32.NewProc("PeekMessageW")
 )
+
+// discardQuit removes a WM_QUIT waiting in this thread's message queue.
+func discardQuit() {
+	const wmQuit, pmRemove = 0x0012, 0x0001
+	var msg struct {
+		hwnd    uintptr
+		message uint32
+		wParam  uintptr
+		lParam  uintptr
+		time    uint32
+		pt      struct{ x, y int32 }
+		private uint32
+	}
+	for {
+		if r, _, _ := peekMessage.Call(uintptr(unsafe.Pointer(&msg)), 0, wmQuit, wmQuit, pmRemove); r == 0 {
+			return
+		}
+	}
+}
 
 // FindWindow returns the Ouroboros window open in this session, or 0.
 func FindWindow() uintptr {
