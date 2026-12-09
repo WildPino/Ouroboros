@@ -51,6 +51,10 @@ All notable changes are listed here. The format follows
   opened. Uninstalling from "Installed apps" on such a computer stopped
   the same way, as if No had been chosen. The messages now wait for an
   answer.
+- With the backup drive unplugged, `ouroboros status` and the window said
+  "cannot measure the repository partition: no existing ancestor of ...".
+  They now say that the backup drive is not connected, and no longer try
+  to read the repository.
 
 ## [0.2.1] - 2026-11-30
 

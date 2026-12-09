@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
@@ -124,16 +126,29 @@ func gatherStatus(ctx context.Context, opts *options, sopts statusOptions, cfg *
 	rep := statusReport{repoPath: cfg.Repository.Path, interval: cfg.Schedule.Tick.Std()}
 	problem := func(format string, a ...any) { rep.problems = append(rep.problems, fmt.Sprintf(format, a...)) }
 
-	if total, free, err := d.disk.DiskUsage(cfg.Repository.Path); err != nil {
+	total, free, err := d.disk.DiskUsage(cfg.Repository.Path)
+	unplugged := errors.Is(err, fs.ErrNotExist)
+	switch {
+	case unplugged:
+		// Not even the root of the path exists: the drive is unplugged,
+		// which the person can fix, unlike a measurement that failed.
+		drive := filepath.VolumeName(cfg.Repository.Path)
+		if drive == "" {
+			drive = cfg.Repository.Path
+		}
+		problem("the backup drive %s is not connected", drive)
+	case err != nil:
 		problem("cannot measure the repository partition: %v", err)
-	} else {
+	default:
 		rep.total, rep.free, rep.diskKnown = total, free, true
 		rep.targets = space.NewTargets(cfg.Space, total)
 	}
-	if size, err := d.repoSize(ctx, cfg.Repository.Path); err != nil {
-		problem("cannot measure the repository: %v", err)
-	} else {
-		rep.repoSize, rep.sizeKnown = size, true
+	if !unplugged {
+		if size, err := d.repoSize(ctx, cfg.Repository.Path); err != nil {
+			problem("cannot measure the repository: %v", err)
+		} else {
+			rep.repoSize, rep.sizeKnown = size, true
+		}
 	}
 
 	switch st, err := d.taskState(ctx, windows.TaskName); {
@@ -170,8 +185,9 @@ func gatherStatus(ctx context.Context, opts *options, sopts statusOptions, cfg *
 
 	// Snapshots need the repository password, which only administrators
 	// can read.
-	if sopts.noSnapshots {
-		// Not a problem: the caller asked for the quick answer.
+	if sopts.noSnapshots || unplugged {
+		// Not a problem: the caller asked for the quick answer, or the
+		// missing drive is already reported.
 	} else if elevated, err := d.repo.isElevated(); err == nil && elevated {
 		if s, err := openRepo(ctx, opts, d.repo, "status", false); err != nil {
 			problem("cannot open the repository: %v", err)

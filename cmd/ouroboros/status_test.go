@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -83,6 +85,26 @@ func TestStatusWithoutElevationIsPartial(t *testing.T) {
 	}
 	if !strings.Contains(c.errOut.String(), "only shown to administrators") || !strings.Contains(c.errOut.String(), "access denied") {
 		t.Errorf("stderr %q", c.errOut)
+	}
+}
+
+func TestStatusDriveUnplugged(t *testing.T) {
+	c, d, _ := newStatusCase(t)
+	d.disk = fakeDisk{err: fmt.Errorf("no existing ancestor of X:\\Ouroboros: %w", fs.ErrNotExist)}
+	d.repoSize = func(context.Context, string) (uint64, error) {
+		t.Error("the repository was measured on a missing drive")
+		return 0, nil
+	}
+	err := runStatus(context.Background(), c.opts, statusOptions{}, d)
+	if exitCode(err) != exitWarnings {
+		t.Fatalf("got %v", err)
+	}
+	stderr := c.errOut.String()
+	if !strings.Contains(stderr, "warning: the backup drive ") || !strings.Contains(stderr, " is not connected") {
+		t.Errorf("stderr %q", stderr)
+	}
+	if strings.Contains(stderr, "no existing ancestor") || strings.Contains(c.out.String(), "History:") {
+		t.Errorf("repository read on a missing drive: stderr %q, output:\n%s", stderr, c.out)
 	}
 }
 
