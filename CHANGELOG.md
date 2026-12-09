@@ -26,6 +26,12 @@ All notable changes are listed here. The format follows
   the command line zip, with the licenses of the libraries built into
   Ouroboros.
 
+### Changed
+
+- The backup that the first setup creates is named "Files" instead of
+  "Documents", since it holds whatever folders were chosen. Existing
+  backups keep their name.
+
 ### Fixed
 
 - The growth predicted for the next backups included the job's first backup,

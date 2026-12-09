@@ -14,7 +14,7 @@ import (
 // FirstJobName and FirstJobInterval describe the one job the first setup
 // creates (docs/WIREFRAMES.md 1.2).
 const (
-	FirstJobName     = "Documents"
+	FirstJobName     = "Files"
 	FirstJobInterval = 6 * time.Hour
 )
 

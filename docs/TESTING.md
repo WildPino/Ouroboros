@@ -262,9 +262,10 @@ partition for the backups.
    returns to step 1 with the reason. Step 2 suggests Documents, Desktop
    and Pictures of this account; "Add a folder..." refuses the backup
    folder and folders inside it. Step 3 refuses short or different
-   passwords and an unticked box. "Start backing up" shows the four steps;
-   the first backup shows its progress, and the main view appears when it
-   ends. Then `ouroboros status` shows the job "Documents", the task and
+   passwords and an unticked box, keeping what was typed. "Start backing
+   up" shows the four steps; the first backup shows its progress, and the
+   main view appears when it
+   ends. Then `ouroboros status` shows the job "Files", the task and
    one snapshot, and `C:\ProgramData\Ouroboros\ouroboros.toml` has
    `restic_path` set to the installed restic.
 2. **Close during the first backup.** Repeat on a clean machine and close

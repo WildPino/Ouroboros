@@ -63,7 +63,7 @@ changes nothing on the machine.
 - A folder inside the backup folder, or the backup folder itself, is
   refused with the reason.
 - "Next" needs at least one ticked folder.
-- Setup creates one backup named "Documents" with the ticked folders, every
+- Setup creates one backup named "Files" with the ticked folders, every
   6 hours, with open-file support (VSS) on.
 
 ### 1.3 Password
