@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -120,7 +121,7 @@ func runWindow(self string, selfErr error, uninstall bool) (int, error) {
 		},
 	})
 	if removed.Load() {
-		removeBrowserData(dataPath)
+		removeBrowserData(dataPath, browserDataWait, setup.LiveSystem(nil).DeleteAtReboot)
 	}
 	switch {
 	case err == nil, errors.Is(err, gui.ErrAlreadyOpen):
@@ -175,21 +176,49 @@ func isInstalledFile(tgt setup.Target, self string) bool {
 	return errA == nil && errB == nil && os.SameFile(a, b)
 }
 
+// browserDataWait bounds the wait for the browser processes to release the
+// user data folder. For an elevated window Explorer starts them (DESIGN.md
+// §12.6), and they end up to some 20 seconds after the window.
+const browserDataWait = 45 * time.Second
+
 // removeBrowserData deletes the window's WebView2 user data folder after
 // an uninstall, the notifier's record of what it showed this user, and
-// their Ouroboros folder if nothing else is in it. The browser processes
-// end a moment after the window, so it retries for a few seconds;
-// whatever stays is left.
-func removeBrowserData(dir string) {
-	for i := 0; i < 25; i++ {
-		if err := os.RemoveAll(dir); err == nil {
+// their Ouroboros folder if nothing else is in it. It retries while the
+// browser processes end; what they still hold after wait is passed to
+// atReboot, children before their folders, to go at the next restart.
+func removeBrowserData(dir string, wait time.Duration, atReboot func(string) error) {
+	deadline := time.Now().Add(wait)
+	for os.RemoveAll(dir) != nil {
+		if time.Now().After(deadline) {
+			deleteTreeAtReboot(dir, atReboot)
 			break
 		}
-		time.Sleep(200 * time.Millisecond)
+		time.Sleep(250 * time.Millisecond)
 	}
 	parent := filepath.Dir(dir)
 	_ = os.Remove(filepath.Join(parent, notice.ShownFile))
-	_ = os.Remove(parent)
+	if err := os.Remove(parent); err == nil || os.IsNotExist(err) {
+		return
+	}
+	// The folder waits only for what is marked above.
+	if entries, err := os.ReadDir(parent); err == nil && len(entries) == 1 && entries[0].Name() == filepath.Base(dir) {
+		_ = atReboot(parent)
+	}
+}
+
+// deleteTreeAtReboot passes every file and folder under dir, and dir, to
+// atReboot, each before the folder that holds it.
+func deleteTreeAtReboot(dir string, atReboot func(string) error) {
+	var paths []string
+	_ = filepath.WalkDir(dir, func(p string, _ fs.DirEntry, err error) error {
+		if err == nil {
+			paths = append(paths, p)
+		}
+		return nil
+	})
+	for i := len(paths) - 1; i >= 0; i-- {
+		_ = atReboot(paths[i])
+	}
 }
 
 // acquireNow takes the run lock for the window's setup, which reports a

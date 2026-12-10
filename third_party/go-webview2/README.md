@@ -47,5 +47,7 @@ the root package, `pkg/edge` and `internal/w32`; the demo and the embedded
   DPI. `Bind`, the RPC helper built on `window.external`, and the debug
   option are removed. When the browser cannot be created, the window is
   destroyed without posting `WM_QUIT`, which would close the caller's next
-  message box with its default answer.
+  message box with its default answer. Closing the window closes the
+  browser controller first, so its processes end and release the user data
+  folder at once.
 - `go vet` fixes for conversions of system pointers held in `uintptr`.

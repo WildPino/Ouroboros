@@ -55,6 +55,10 @@ All notable changes are listed here. The format follows
   "cannot measure the repository partition: no existing ancestor of ...".
   They now say that the backup drive is not connected, and no longer try
   to read the repository.
+- After an uninstall from the window, the window's browser data stayed in
+  `%LOCALAPPDATA%\Ouroboros`, also after a restart. The window now closes
+  its browser when it closes, waits longer for it to let go, and has
+  Windows delete what is left at the next restart.
 
 ## [0.2.1] - 2026-11-30
 

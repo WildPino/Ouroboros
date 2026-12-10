@@ -178,6 +178,17 @@ func (e *Chromium) Show() error {
 	return e.controller.PutIsVisible(true)
 }
 
+// Close shuts the browser down at once, so that its processes end and
+// release the user data folder without waiting to notice that the window
+// is gone. The browser cannot be used afterwards; calls on it fail without
+// effect. It must be called on the window's thread.
+func (e *Chromium) Close() {
+	if e.controller == nil {
+		return
+	}
+	_, _, _ = e.controller.vtbl.Close.Call(uintptr(unsafe.Pointer(e.controller)))
+}
+
 func (e *Chromium) Hide() error {
 	return e.controller.PutIsVisible(false)
 }
