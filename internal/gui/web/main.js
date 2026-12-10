@@ -337,7 +337,9 @@ export function startMain(root, info) {
           el("span", {}, text.keptFree(formatBytes(p.min_free_bytes))),
         ),
       );
-    } else {
+    } else if (!(st.problems || []).length) {
+      // Otherwise the problems below say why, as "the backup drive D: is
+      // not connected" does.
       out.push(el("p", { class: "muted" }, text.driveUnknown));
     }
     if (s.snapshots) {
