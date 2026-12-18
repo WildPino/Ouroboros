@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Added
 
 - A backup that adds far more than usual, as when files are encrypted by
@@ -58,7 +60,9 @@ All notable changes are listed here. The format follows
 - After an uninstall from the window, the window's browser data stayed in
   `%LOCALAPPDATA%\Ouroboros`, also after a restart. The window now closes
   its browser when it closes, waits longer for it to let go, and has
-  Windows delete what is left at the next restart.
+  Windows delete what is left at the next restart. In one test, with the
+  administrator prompt approved by another account, about 30 MB still
+  stayed there; the folder can be deleted by hand after an uninstall.
 
 ## [0.2.1] - 2026-11-30
 
@@ -167,6 +171,7 @@ First release.
 - Documentation: restore guide, with Ouroboros and with plain restic, and test
   procedures, including a disk-full test on a virtual disk.
 
+[0.3.0]: https://github.com/WildPino/Ouroboros/releases/tag/v0.3.0
 [0.2.1]: https://github.com/WildPino/Ouroboros/releases/tag/v0.2.1
 [0.2.0]: https://github.com/WildPino/Ouroboros/releases/tag/v0.2.0
 [0.1.0]: https://github.com/WildPino/Ouroboros/releases/tag/v0.1.0

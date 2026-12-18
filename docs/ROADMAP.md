@@ -260,8 +260,8 @@ test and by the owner's manual run.
       (§3.10)
 - [x] Windows notifications, in the signed-in user's session, for the
       problems that need the user (§3.11)
-- [ ] Manual test by the owner on a test machine
-- [ ] Tag `v0.3.0`
+- [x] Manual test by the owner on a test machine
+- [x] Tag `v0.3.0`
 
 ## Later
 
